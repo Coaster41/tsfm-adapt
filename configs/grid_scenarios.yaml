@@ -21,6 +21,8 @@ base: &base
   methods: [head, lora, full]
   dataset_mix: *mix
 six_models: &six [moirai2-11m, chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m]
+five_models: &five [chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m]  # six minus Moirai-2
+eight_models: &eight [moirai2-11m, chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m, tirex2-83m, timesfm3-331m]
 scenarios:
   6m_hp3_seed3: {<<: *base, models: *six, n_hp_trials: 3, n_seeds: 3}
   6m_hp3_seed5: {<<: *base, models: *six, n_hp_trials: 3, n_seeds: 5}
@@ -33,3 +35,6 @@ scenarios:
     n_seeds: 3
     dataset_mix: [{name: short, context_length: 512, horizon: 48, fraction: 1.0}]
   6m_hp3_seed3_nofull: {<<: *base, models: *six, methods: [head, lora], n_hp_trials: 3, n_seeds: 3}
+  5m_nomoirai_hp3_seed5: {<<: *base, models: *five, n_hp_trials: 3, n_seeds: 5}
+  5m_nomoirai_hp5_seed5: {<<: *base, models: *five, n_hp_trials: 5, n_seeds: 5}
+  8m_hp3_seed3: {<<: *base, models: *eight, n_hp_trials: 3, n_seeds: 3}

@@ -2,19 +2,24 @@
 
 Per (model, method), with ``L = context + horizon`` (time steps one window touches):
 
-* train step time at the grid batch size: ``step_s(L) = a + b * L``, least squares over
-  Phase A bf16 median step times at that batch size. Phase B's synchronized per-step
-  compute rescales it (``k = median_B(compute_s / steps) / step_s(L_B)``) to include loop
-  effects Phase A lacks (real window mix, NaN padding paths, micro-batching).
+* train step time at the grid batch size, ``step_s(L)``: piecewise-linear through the
+  Phase A bf16 median step times (one point per setting; flat below the shortest L,
+  proportional to L beyond the longest). Step time is far from linear in L for the
+  autoregressive decoders, so no global line is fitted. Where the grid batch OOMs, the
+  largest batch that fit is scaled up, which is what the FT loop's micro-batching does.
+  Phase B's synchronized per-step compute rescales it
+  (``k = median_B(compute_s / steps) / step_s(L_B)``) for loop effects Phase A lacks.
 * steps to early stop: ``steps(budget) = clip(s0 + s1 * log(budget), min_B, max_steps)``,
   least squares over that (model, method)'s Phase B runs (datasets pooled).
-* evaluation: per-window ZS inference time ``inf_s(L) = c + d * L`` (Phase A, per model),
+* evaluation: per-window ZS inference time ``inf_s(L)``, interpolated the same way (Phase A),
   times ``val_windows`` per validation pass (``1 + steps / eval_every`` passes) and
   ``test_windows`` once per run. Phase A is used rather than Phase B's ``val_s`` because
   Phase B shared CPU cores with other jobs, which inflated its CPU-bound eval time by up to
   ~2.5x on some workers (compute per step was unaffected; see TIMING_REPORT).
 * a fixed per-run overhead ``run_overhead_s`` (model load, DataLoader startup, weight
   copies), set in the scenario file from Phase B's uncontended worker.
+* a global calibration factor: every Phase B run is re-predicted with its own window
+  counts (``backtest``), and costs are scaled by measured / predicted GPU time.
 
 A scenario multiplies runs: models x datasets x budgets x methods x HP trials x seeds,
 with datasets drawn from a mix of (context, horizon) settings. Wall-clock assumes
@@ -47,25 +52,29 @@ def load(phase_dir: Path) -> pd.DataFrame:
     return df
 
 
-def _linfit(x: pd.Series, y: pd.Series) -> tuple[float, float]:
-    if len(x) >= 2 and x.nunique() > 1:
-        b, c = np.polyfit(x, y, 1)
-        return max(float(c), 0.0), max(float(b), 0.0)
-    return 0.0, float((y / x).iloc[0])
+def _points(L: pd.Series, y: pd.Series) -> tuple[np.ndarray, np.ndarray]:
+    g = pd.Series(y.values, index=L.values).groupby(level=0).median().sort_index()
+    return g.index.to_numpy(float), g.to_numpy(float)
 
 
 def fit_phase_a(a: pd.DataFrame, batch_size: int) -> tuple[dict, dict]:
     """(model, method) -> step-time line; model -> per-window inference-time line (vs L)."""
     a = a.assign(L=a.context_length + a.horizon)
-    ok = a[(a.status == "ok") & a.bf16 & (a.batch_size == batch_size)]
-    steps = {k: _linfit(g.L, g.step_s_median) for k, g in ok.groupby(["model", "method"])}
+    ok = a[(a.status == "ok") & a.bf16 & (a.batch_size <= batch_size)]
+    # Where batch_size OOMs, the FT loop micro-batches: use the largest batch that fit, scaled.
+    ok = ok.loc[ok.groupby(["model", "method", "L"]).batch_size.idxmax()]
+    ok = ok.assign(step_s=ok.step_s_median * batch_size / ok.batch_size)
+    steps = {k: _points(g.L, g.step_s) for k, g in ok.groupby(["model", "method"])}
     inf = a[a.zs_infer_s_per_window.notna()]
-    infer = {m: _linfit(g.L, g.zs_infer_s_per_window) for m, g in inf.groupby("model")}
+    infer = {m: _points(g.L, g.zs_infer_s_per_window) for m, g in inf.groupby("model")}
     return steps, infer
 
 
-def line(fit: tuple[float, float], L: float) -> float:
-    return fit[0] + fit[1] * L
+def line(fit: tuple[np.ndarray, np.ndarray], L: float) -> float:
+    """Piecewise-linear in L through the measured points; flat below the shortest,
+    proportional to L beyond the longest."""
+    Ls, ys = fit
+    return float(np.interp(L, Ls, ys)) if L <= Ls[-1] else float(ys[-1] * L / Ls[-1])
 
 
 def fit_phase_b(b: pd.DataFrame, step_fits: dict, max_steps: int) -> dict:
@@ -102,8 +111,8 @@ def run_seconds(model: str, method: str, L: float, budget: int, fits: dict, sc: 
         per_step = f["per_step_per_L"] * L
     inf = line(infer_fits[model], L)
     n_evals = 1 + steps / f["eval_every"]
-    return (steps * per_step + n_evals * sc["val_windows"] * inf
-            + sc["test_windows"] * inf + sc["run_overhead_s"])
+    return fits.get("calibration", 1.0) * (steps * per_step + n_evals * sc["val_windows"] * inf
+            + sc["test_windows"] * inf) + sc["run_overhead_s"]
 
 
 def scenario_cost(sc: dict, fits: dict) -> pd.DataFrame:
@@ -122,6 +131,17 @@ def scenario_cost(sc: dict, fits: dict) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def backtest(b: pd.DataFrame, fits: dict) -> pd.DataFrame:
+    """Predict every Phase B run with its own val/test window counts and compare with the
+    measured GPU time, excluding the CPU-contended 'other' overhead (modelled separately)."""
+    ok = b[b.status == "ok"]
+    pred = [run_seconds(r.model, r.method, r.context_length + r.horizon, int(r.budget_effective), fits,
+                        {"val_windows": r.n_val_windows, "test_windows": r.n_test_windows, "run_overhead_s": 0})
+            for r in ok.itertuples()]
+    actual = ok.compute_s + ok.data_s + ok.val_s + 2 * ok.zs_test_infer_s  # ZS and FT test passes
+    return ok[["model", "method", "dataset"]].assign(pred_s=pred, actual_s=actual).dropna()
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--timing", type=Path, default=Path("results/timing"))
@@ -133,9 +153,17 @@ def main() -> None:
     step_fits, infer_fits = fit_phase_a(a, cfg["batch_size"])
     fits = {"step": step_fits, "infer": infer_fits, "ft": fit_phase_b(b, step_fits, cfg["max_steps"])}
 
+    bt = backtest(b, fits)
+    calib = bt.actual_s.sum() / bt.pred_s.sum()
+    by_ds = (bt.groupby("dataset").actual_s.sum() / bt.groupby("dataset").pred_s.sum()).round(2)
+    fits["calibration"] = calib
+
     days = (dt.date.fromisoformat(cfg["deadline"]) - dt.date.fromisoformat(cfg["start"])).days
     out = [f"Compute window {cfg['start']} → {cfg['deadline']}: {days} days "
            f"({days * 24 * 4:,} GPU-h on 4 GPUs, {days * 24 * 8:,} on 8; packing {cfg['packing']:.0%}).\n",
+           f"Backtest on {len(bt)} Phase B runs: measured / predicted GPU time = {calib:.2f} "
+           f"(per dataset: {', '.join(f'{k} {v}' for k, v in by_ds.items())}); "
+           "all costs below are multiplied by it.\n",
            "| scenario | runs | GPU-h | wall 4 GPUs (days) | wall 8 GPUs (days) | fits on 4? | top cost cells (share) |",
            "|---|---|---|---|---|---|---|"]
     breakdowns = []

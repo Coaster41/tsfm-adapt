@@ -69,3 +69,16 @@ Model-specific notes:
 - **Chronos-3 head-only LR.** At lr 1e-3 the loss diverges in a single step (224 → 3443 on 25m). The quantile increments pass through softplus and then sinh, so head updates are amplified. Phase B uses head lr 1e-4 for Chronos-3 (`lr_override`).
 - **Chronos-2 dropout.** Dropout 0.1 is active in train mode (including attention dropout); eval-mode ZS is exact.
 - **Moirai NaN handling.** The library's `predict` (and your GIFT eval) zero-fills NaNs; we reproduce that.
+
+## Phase B / C (added during the run)
+- **Phase B worker order is dataset-major**, so a short night would cut datasets, not models (per your "cut datasets before models"). All 4 datasets finished.
+- **Extra AutoARIMA workers.** The first job (43427) spent hours on ett1/15T (season 96). Hospital and us_births were queued behind it, so I submitted two more CPU-only jobs (43453/43454, `--only`) for them. The ett1 job was cancelled at close-out, unfinished, so no job is left in the queue; the report treats it as a lower bound.
+- **Cost model: interpolate instead of fitting a line in L.**
+  - Step and inference time are piecewise-linear through the measured Phase A settings. A global line, with Phase B rescaling, predicted the AR decoders badly: Moirai-2 per-step k was 4.4 or 0.15 depending on the fit.
+  - Where batch 32 OOMs, the largest batch that fit is scaled to 32, matching what the FT loop's micro-batching runs.
+- **Cost model: calibration by backtest.** Every Phase B run is re-predicted with its own window counts. Costs are multiplied by measured/predicted (1.10). Phase B's CPU-contended 'other' time is excluded and replaced by an explicit `run_overhead_s` (5 s, from the uncontended worker).
+- **Validation and test time come from Phase A's clean ZS inference**, not from Phase B's `val_s`. The two agree on the uncontended worker, and Phase B's was inflated ~2.5× by CPU sharing on the other three.
+- **Scenario assumptions (to revisit once datasets are chosen):**
+  - mix: 60% short (512/48), 25% medium (2048/480), 15% long (4096/720)
+  - 512 val windows per pass and 1000 test windows per run
+  - 85% packing, one run per GPU
