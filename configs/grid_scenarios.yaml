@@ -4,6 +4,11 @@ deadline: "2027-01-08"     # experiments done
 packing: 0.85              # fraction of GPU time doing useful work (queue gaps, stragglers)
 batch_size: 32
 max_steps: 2000
+# Per-run evaluation and overhead (same protocol as Phase B).
+run_defaults:
+  val_windows: 512      # validation windows per eval pass
+  test_windows: 1000    # test windows scored once per FT run
+  run_overhead_s: 5     # model load + loader startup + weight copies (uncontended Phase B worker)
 # Assumed mix of the paper's datasets over (context, horizon); fractions sum to 1.
 # short ~ GIFT short-term (H<=48), medium ~ medium-term (H~480), long ~ long-term (H~720).
 default_mix: &mix
