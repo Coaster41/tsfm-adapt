@@ -76,7 +76,7 @@ class TimestralAdapter(ForecastAdapter):
             remaining -= block
             if remaining <= 0:
                 break
-            feedback = replace_extreme_values(q[..., med], EXTREME_VALUE_THRESHOLD)
+            feedback = replace_extreme_values(q[..., med].detach(), EXTREME_VALUE_THRESHOLD)
             ctx = torch.cat([ctx, feedback], dim=-1)
             ctx_mask = torch.cat([ctx_mask, torch.ones_like(feedback, dtype=torch.bool)], dim=-1)
             if ctx.shape[-1] > max_ctx:

@@ -81,7 +81,7 @@ class _ChronosAdapter(ForecastAdapter):
                 Chronos2Pipeline._get_prob_mass_per_quantile_level(torch.tensor(levels)),
             ).flatten()
         while remaining > 0:
-            paths = interpolate_quantiles(unrolled, levels, rearrange(prediction, "b q h -> b h q"))
+            paths = interpolate_quantiles(unrolled, levels, rearrange(prediction.detach(), "b q h -> b h q"))
             context = torch.cat([context, rearrange(paths, "b h n -> b n h")], dim=-1)[..., -cfg.context_length :]
             prediction = step(rearrange(context, "b n t -> (b n) t"), remaining)
             prediction = weighted_quantile(

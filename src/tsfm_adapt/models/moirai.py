@@ -119,7 +119,7 @@ class Moirai2Adapter(_MoiraiAdapter):
         levels = torch.tensor(m.quantile_levels, dtype=pred.dtype, device=pred.device)
         observed, sample_id, time_id, variate_id = map(tracks, (observed, sample_id, time_id, variate_id))
         context_tokens = tracks(target[:, :nc])
-        filled, chunks, done = pred.transpose(1, 2), [pred], K
+        filled, chunks, done = pred.transpose(1, 2).detach(), [pred], K
         while done < nf:
             step = min(K, nf - done)
             target = torch.cat([context_tokens, filled, filled.new_zeros(B, Q, nf - done, P)], 2)
@@ -129,7 +129,7 @@ class Moirai2Adapter(_MoiraiAdapter):
             samples = self._quantile_steps(out, nc + done - 1, step).transpose(1, 2).flatten(2, 3)
             pred = torch.quantile(samples, levels, dim=2).permute(1, 2, 0, 3)
             chunks.append(pred)
-            filled = torch.cat([filled, pred.transpose(1, 2)], 2)
+            filled = torch.cat([filled, pred.transpose(1, 2).detach()], 2)
             done += step
         return self._to_output(torch.cat(chunks, 1), horizon)
 

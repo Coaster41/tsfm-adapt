@@ -26,6 +26,11 @@ Decisions made during the unattended timing run (2026-12-12). Each has a short r
   - Validation at step 0 (ZS) and every 50 steps; patience 5 evaluations; best weights restored.
   - Methods differ only in which parameters train (`finetune/methods.py`).
 - **LoRA.** Rank 8, alpha 16, no dropout, on the body's attention + MLP linears. Embedding and head are frozen. Implemented with `peft.inject_adapter_in_model`, so the same code works on every architecture.
+- **Stop-gradient through AR feedback, for all models.** When a horizon needs more than one pass, the values fed back into the context are detached. These are the medians (TiRex, Timestral), the decile paths (Chronos) or the quantile tracks (Moirai-2). Each pass's own outputs still get the loss gradient. Forward values are unchanged, so ZS is exact.
+  - Why: the adapters had drifted (TiRex detached, others didn't), which made the procedure, and the cost, model-dependent.
+  - Detaching is the cheaper choice. For head-only it means no frozen-body activations are stored for later passes.
+  - Toto decodes in 768-step blocks, so no feedback occurs at GIFT horizons ≤ 720. The 10S datasets' long term (H=900) would cross a block, and Toto's internal feedback there is not detached (it lives inside the library's cached decode). Fix that before running those configs.
+- **Micro-batching on OOM.** The FT loop keeps effective batch 32 and halves the micro-batch (gradient accumulation) until a step fits. The final micro-batch is recorded per run (`train_micro_batch`). Same updates, more time; the time is counted.
 - **Learning rates (timing runs only, one per method; not tuned):** head 1e-3, LoRA 3e-4, full 3e-5. The HP-trial search in the main grid replaces these.
 
 ## Cluster (added during the run)
