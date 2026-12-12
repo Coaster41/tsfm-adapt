@@ -16,3 +16,4 @@
 | moiraix-dec (`moiraix_dec_cpm_0`) | 1.328 / 1.328 (your `moiraix_dec_cpm_0_short` run) | 0.808 / 0.810 | 0.957 / n/a |
 
 No per-dataset published numbers exist for Chronos-3, TimesFM-3, Toto-2, TiRex-2 or Timestral. Their MASE is all within the 0.65–1.11 band of the reference models, with the larger sizes best (e.g. Timestral-209m 0.646 on m4_hourly, Chronos-3-156m 0.654). Electricity/H differences of ±5–10% vs published are expected: gift-eval runs each model at its own default context, here 2048.
+| 4. Phase A via sbatch | PASS (~02:25) | Jobs 43436 (array 0-3) plus reruns 43441-43443 (Moirai-2, TimesFM-2.5, TimesFM-3 after adapter changes; superseded rows kept in `raw/phaseA_superseded/`). 17 models × 3 methods × 3 settings; 0 rows flagged `gpu_shared`; bf16 finite everywhere |

@@ -58,7 +58,7 @@ def run(
         ft, _ = _test_metrics(adapter, test, ds, cfg)
 
     row = {
-        "model": adapter.name, "dataset": dataset, "term": term, "freq": ds.freq,
+        "model": adapter.name, "method": cfg.method, "dataset": dataset, "term": term, "freq": ds.freq,
         "context_length": context_length, "horizon": spec.prediction_length,
         "budget_requested": budget, "budget_effective": len(train),
         "n_val_windows": len(val), "n_test_windows": len(test),

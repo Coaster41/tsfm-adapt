@@ -35,7 +35,10 @@ def load(phase_dir: Path) -> pd.DataFrame:
     files = glob.glob(str(phase_dir / "rows" / "*.parquet"))
     if not files:
         return pd.DataFrame()
-    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    if "cfg_method" in df:  # early Phase B rows only carried the method as cfg_method
+        df["method"] = df.get("method", pd.Series(index=df.index, dtype=object)).fillna(df.cfg_method)
+    return df
 
 
 def fit_step_time(a: pd.DataFrame, batch_size: int) -> dict:

@@ -14,7 +14,12 @@ import pandas as pd
 
 def load(d: Path) -> pd.DataFrame:
     files = sorted(glob.glob(str(d / "rows" / "*.parquet")))
-    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True) if files else pd.DataFrame()
+    if not files:
+        return pd.DataFrame()
+    df = pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+    if "cfg_method" in df:  # early Phase B rows only carried the method as cfg_method
+        df["method"] = df.get("method", pd.Series(index=df.index, dtype=object)).fillna(df.cfg_method)
+    return df
 
 
 def with_physical_gpu(df: pd.DataFrame, uuid_map: Path) -> pd.DataFrame:
@@ -57,14 +62,15 @@ def phase_b_table(b: pd.DataFrame) -> str:
     ok["gpu_min"] = (ok.wall_s + ok.model_load_s + ok.data_prep_s + 2 * ok.zs_test_infer_s) / 60
     ok["val_frac"] = ok.val_s / ok.wall_s
     ok["data_frac"] = ok.data_s / (ok.data_s + ok.compute_s)
+    ok["other_frac"] = (ok.wall_s - ok.compute_s - ok.data_s - ok.val_s) / ok.wall_s
     ok["dmase"] = ok.ft_mase - ok.zs_mase
-    lines = ["| model | method | budget | n | steps (median, range) | early-stopped | GPU-min/run median (max) | val share | data share | s/step | ZS→FT MASE (median Δ) |",
-             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    lines = ["| model | method | budget | n | steps (median, range) | early-stopped | GPU-min/run median (max) | val share | data share | other share | s/step | ZS→FT MASE (median Δ) |",
+             "|---|---|---|---|---|---|---|---|---|---|---|---|"]
     for (model, method, budget), g in ok.groupby(["model", "method", "budget_requested"], sort=False):
         lines.append(
             f"| {model} | {method} | {budget} | {len(g)} | {g.steps.median():.0f} ({g.steps.min()}–{g.steps.max()}) | "
             f"{g.early_stopped.mean():.0%} | {g.gpu_min.median():.1f} ({g.gpu_min.max():.1f}) | {g.val_frac.median():.0%} | "
-            f"{g.data_frac.median():.0%} | {(g.compute_s / g.steps).median():.3f} | {g.zs_mase.median():.3f}→{g.ft_mase.median():.3f} ({g.dmase.median():+.3f}) |")
+            f"{g.data_frac.median():.0%} | {g.other_frac.median():.0%} | {(g.compute_s / g.steps).median():.3f} | {g.zs_mase.median():.3f}→{g.ft_mase.median():.3f} ({g.dmase.median():+.3f}) |")
     return "\n".join(lines)
 
 
