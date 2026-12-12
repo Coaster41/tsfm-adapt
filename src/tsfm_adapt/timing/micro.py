@@ -83,8 +83,18 @@ class Stepper:
         return loss.item()
 
 
-def _median_time(fn: Callable[[], object], warmup: int, measure: int) -> list[float]:
-    for _ in range(warmup):
+def _median_time(
+    fn: Callable[[], object], warmup: int, measure: int, budget_s: float = 60.0
+) -> list[float]:
+    """Per-call times after warmup. Slow calls (first one > budget_s / measure) cut
+    both counts so one configuration costs ~budget_s, never below 2 warmup / 10 timed."""
+    t0 = time.perf_counter()
+    fn()
+    _sync()
+    first = time.perf_counter() - t0
+    if first * measure > budget_s:
+        warmup, measure = 2, max(10, int(budget_s / first))
+    for _ in range(warmup - 1):
         fn()
     _sync()
     times = []
@@ -110,6 +120,7 @@ def bench_train(
         "step_s_median": med,
         "step_s_p10": statistics.quantiles(times, n=10)[0],
         "step_s_p90": statistics.quantiles(times, n=10)[-1],
+        "n_timed_steps": len(times),
         "windows_per_s": len(ctx) / med,
         "peak_mem_mb": torch.cuda.max_memory_allocated(dev) / 2**20,
         "loss_finite": all(map(lambda v: v == v and abs(v) != float("inf"), losses)),
