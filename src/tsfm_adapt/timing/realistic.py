@@ -1,0 +1,70 @@
+"""Phase B: real FT to early stop for one (model, method, dataset, budget).
+
+Returns one row: FT timings (wall, compute, data, validation), steps to early stop,
+and ZS→FT test MASE/WQL/PCE on a capped subsample of test windows (a sanity check, not
+a result).
+"""
+
+from __future__ import annotations
+
+import time
+from collections.abc import Callable
+from dataclasses import asdict
+
+from tsfm_adapt.data.gift import GiftDataset
+from tsfm_adapt.data.windows import SplitSpec, eval_windows, sample_train_windows
+from tsfm_adapt.finetune.loop import FTConfig, finetune, forecast
+from tsfm_adapt.metrics import evaluate
+from tsfm_adapt.models.base import ForecastAdapter
+from tsfm_adapt.timing.env import SharingMonitor
+
+
+def _test_metrics(adapter: ForecastAdapter, test, ds: GiftDataset, cfg: FTConfig) -> tuple[dict, float]:
+    t0 = time.perf_counter()
+    y, q = forecast(adapter, test, cfg.eval_batch_size, cfg.bf16)
+    elapsed = time.perf_counter() - t0
+    hist = [test.history(i) for i in range(len(test))]
+    return evaluate(y, q, adapter.quantile_levels, hist, ds.seasonality), elapsed
+
+
+def run(
+    make_adapter: Callable[[], ForecastAdapter],
+    dataset: str,
+    term: str,
+    context_length: int,
+    budget: int,
+    cfg: FTConfig,
+    max_test_windows: int,
+) -> dict:
+    t_load = time.perf_counter()
+    ds = GiftDataset(dataset, term)
+    spec = SplitSpec.for_dataset(ds, context_length)
+    train = sample_train_windows(ds.series, spec, budget, seed=cfg.seed)
+    val = eval_windows(ds.series, spec, "val", cfg.max_val_windows, seed=cfg.seed)
+    test = eval_windows(ds.series, spec, "test", max_test_windows, seed=cfg.seed)
+    data_prep_s = time.perf_counter() - t_load
+
+    t_model = time.perf_counter()
+    adapter = make_adapter()
+    model_load_s = time.perf_counter() - t_model
+
+    with SharingMonitor(adapter.device) as mon:
+        zs, zs_infer_s = _test_metrics(adapter, test, ds, cfg)
+        res = finetune(adapter, train, val, cfg)
+        ft, _ = _test_metrics(adapter, test, ds, cfg)
+
+    row = {
+        "model": adapter.name, "dataset": dataset, "term": term, "freq": ds.freq,
+        "context_length": context_length, "horizon": spec.prediction_length,
+        "budget_requested": budget, "budget_effective": len(train),
+        "n_val_windows": len(val), "n_test_windows": len(test),
+        "data_prep_s": data_prep_s, "model_load_s": model_load_s,
+        "zs_test_infer_s": zs_infer_s,
+        **{f"cfg_{k}": v for k, v in asdict(cfg).items()},
+        **res.as_row(),
+        **{f"zs_{k}": v for k, v in zs.items()},
+        **{f"ft_{k}": v for k, v in ft.items()},
+        "val_history": ";".join(f"{s}:{v:.5f}" for s, v in res.history),
+        **mon.fields(),
+    }
+    return row
