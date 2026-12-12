@@ -10,6 +10,10 @@ evaluations without improvement, or at ``max_steps``; the best weights are resto
 
 Timing: data wait, compute (H2D + forward + backward + optimizer step, synchronized)
 and validation time are accumulated separately.
+
+Memory: if a batch does not fit, it is split into micro-batches (gradient accumulation,
+same effective batch, same updates up to float error); the micro-batch is halved on
+each OOM and the final size is recorded. Evaluation batches shrink the same way.
 """
 
 from __future__ import annotations
@@ -58,6 +62,8 @@ class FTResult:
     val_s: float
     n_evals: int
     peak_mem_mb: float
+    train_micro_batch: int
+    eval_micro_batch: int
     history: list[tuple[int, float]] = field(default_factory=list)
 
     def as_row(self) -> dict:
@@ -96,33 +102,80 @@ def _sync(device: torch.device) -> None:
         torch.cuda.synchronize(device)
 
 
+def _is_oom(e: BaseException) -> bool:
+    return isinstance(e, torch.OutOfMemoryError) or "out of memory" in str(e).lower()
+
+
+class Chunker:
+    """Runs ``fn`` over dim-0 chunks of at most ``size`` rows, halving ``size`` on OOM."""
+
+    def __init__(self, size: int):
+        self.size = size
+
+    def run(self, fn, *tensors: torch.Tensor, on_oom=None) -> list:
+        """``on_oom`` runs before each retry (e.g. to drop partially accumulated grads)."""
+        while True:
+            try:
+                n = len(tensors[0])
+                return [fn(*(t[i : i + self.size] for t in tensors)) for i in range(0, n, self.size)]
+            except (torch.OutOfMemoryError, RuntimeError) as e:
+                if not _is_oom(e) or self.size == 1:
+                    raise
+                self.size //= 2
+                if on_oom is not None:
+                    on_oom()
+                torch.cuda.empty_cache()
+
+
+def _predict(adapter: ForecastAdapter, ctx: torch.Tensor, horizon: int, bf16: bool) -> torch.Tensor:
+    with torch.autocast(adapter.device.type, torch.bfloat16, enabled=bf16):
+        return adapter.forward(ctx, horizon).float()
+
+
 @torch.no_grad()
 def forecast(
-    adapter: ForecastAdapter, windows: Windows, batch_size: int, bf16: bool
+    adapter: ForecastAdapter, windows: Windows, batch_size: int, bf16: bool,
+    chunker: Chunker | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Quantile forecasts for all windows: (y[N, H], q[N, H, Q])."""
     adapter.module.eval()
+    chunker = chunker or Chunker(batch_size)
+    h = windows.prediction_length
     ys, qs = [], []
     for ctx, y in _loader(windows, batch_size, False, 0, 0):
-        with torch.autocast(adapter.device.type, torch.bfloat16, enabled=bf16):
-            q = adapter.forward(ctx.to(adapter.device), windows.prediction_length)
+        parts = chunker.run(lambda c: _predict(adapter, c, h, bf16).cpu(), ctx.to(adapter.device))
         ys.append(y.numpy())
-        qs.append(q.float().cpu().numpy())
+        qs.append(torch.cat(parts).numpy())
     return np.concatenate(ys), np.concatenate(qs)
 
 
 @torch.no_grad()
-def val_loss(adapter: ForecastAdapter, loader: DataLoader, horizon: int, bf16: bool) -> float:
+def val_loss(
+    adapter: ForecastAdapter, loader: DataLoader, horizon: int, bf16: bool, chunker: Chunker
+) -> float:
     adapter.module.eval()
     levels = torch.tensor(adapter.quantile_levels, device=adapter.device)
     total, n = 0.0, 0
+
+    def chunk_loss(c: torch.Tensor, y: torch.Tensor) -> float:
+        return scaled_pinball(_predict(adapter, c, horizon, bf16), y, c, levels).item() * len(y)
+
     for ctx, y in loader:
-        ctx, y = ctx.to(adapter.device), y.to(adapter.device)
-        with torch.autocast(adapter.device.type, torch.bfloat16, enabled=bf16):
-            q = adapter.forward(ctx, horizon)
-        total += scaled_pinball(q, y, ctx, levels).item() * len(y)
+        total += sum(chunker.run(chunk_loss, ctx.to(adapter.device), y.to(adapter.device)))
         n += len(y)
     return total / n
+
+
+def _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, chunker: Chunker) -> None:
+    def micro(c: torch.Tensor, t: torch.Tensor) -> None:
+        with torch.autocast(adapter.device.type, torch.bfloat16, enabled=cfg.bf16):
+            q = adapter.forward(c, horizon)
+        (scaled_pinball(q, t, c, levels) * (len(t) / len(y))).backward()
+
+    opt.zero_grad(set_to_none=True)
+    chunker.run(micro, ctx, y, on_oom=lambda: opt.zero_grad(set_to_none=True))
+    torch.nn.utils.clip_grad_norm_(trainable, cfg.grad_clip)
+    opt.step()
 
 
 def finetune(
@@ -143,10 +196,12 @@ def finetune(
     t_start = time.perf_counter()
     compute_s = data_s = val_s = 0.0
 
+    train_chunks, eval_chunks = Chunker(cfg.batch_size), Chunker(cfg.eval_batch_size)
+
     def run_val() -> float:
         nonlocal val_s
         t0 = time.perf_counter()
-        v = val_loss(adapter, val_loader, horizon, cfg.bf16)
+        v = val_loss(adapter, val_loader, horizon, cfg.bf16, eval_chunks)
         _sync(device)
         val_s += time.perf_counter() - t0
         return v
@@ -166,13 +221,7 @@ def finetune(
             ctx, y = next(batches)
         t1 = time.perf_counter()
         ctx, y = ctx.to(device, non_blocking=True), y.to(device, non_blocking=True)
-        with torch.autocast(device.type, torch.bfloat16, enabled=cfg.bf16):
-            q = adapter.forward(ctx, horizon)
-        loss = scaled_pinball(q, y, ctx, levels)
-        opt.zero_grad(set_to_none=True)
-        loss.backward()
-        torch.nn.utils.clip_grad_norm_(trainable, cfg.grad_clip)
-        opt.step()
+        _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, train_chunks)
         _sync(device)
         t2 = time.perf_counter()
         data_s += t1 - t0
@@ -200,5 +249,6 @@ def finetune(
         params=params, steps=step, best_step=best_step, early_stopped=stopped,
         best_val_loss=best, zs_val_loss=zs, wall_s=time.perf_counter() - t_start,
         compute_s=compute_s, data_s=data_s, val_s=val_s, n_evals=len(history),
-        peak_mem_mb=peak, history=history,
+        peak_mem_mb=peak, train_micro_batch=train_chunks.size,
+        eval_micro_batch=eval_chunks.size, history=history,
     )

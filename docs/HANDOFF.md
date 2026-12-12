@@ -3,9 +3,9 @@
 ## Gate log
 | Gate | Status | Evidence |
 |---|---|---|
-| 1. Scaffold + env + `pip install -e .` | PASS (02:05) | `uv pip install -e ".[baselines,dev]"` resolves with the pinned set; `tests/test_windows.py` 5/5 |
-| 2. Smoke: load + ZS forecast + window counts | PASS with flags (03:05) | `results/timing/raw/smoke` (config `configs/smoke.yaml`; see table below). All 17 adapters load on GPU and beat seasonal-naive on m4_hourly/hospital/electricity-H. `tests/test_windows.py` checks window counts (hospital: 767×37 pool; budget 1000 → 1000 windows) |
-| 3. 20 FT steps/method, loss down, param counts | PASS with flags (03:05) | Same smoke rows (`check == ft20`): loss decreases for 47/51 model×method. Exceptions: Chronos-3 head-only (all 3 sizes, flat/up at lr 1e-3) and TimesFM-3 (NaN after step 1 under bf16, all methods, being fixed). Toto full at 3e-5 barely moves (u-μP, see DECISIONS) |
+| 1. Scaffold + env + `pip install -e .` | PASS (~01:20) | `uv pip install -e ".[baselines,dev]"` resolves with the pinned set; `tests/test_windows.py` 5/5 |
+| 2. Smoke: load + ZS forecast + window counts | PASS with flags (~01:30) | `results/timing/raw/smoke` (config `configs/smoke.yaml`; see table below). All 17 adapters load on GPU and beat seasonal-naive on m4_hourly/hospital/electricity-H. `tests/test_windows.py` checks window counts (hospital: 767×37 pool; budget 1000 → 1000 windows) |
+| 3. 20 FT steps/method, loss down, param counts | PASS with flags (~01:30) | Same smoke rows (`check == ft20`): loss decreases for 47/51 model×method. Exceptions: Chronos-3 head-only (all 3 sizes, flat/up at lr 1e-3) and TimesFM-3 (NaN after step 1 under bf16, all methods, being fixed). Toto full at 3e-5 barely moves (u-μP, see DECISIONS) |
 
 ### Gate 2 ZS sanity vs published gift-eval (MASE / WQL, short term, ctx 2048)
 | model | m4_hourly ours / published | hospital ours / published | electricity/H ours / published |

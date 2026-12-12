@@ -18,6 +18,10 @@ lr_override:
   toto2-4m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
   toto2-22m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
   toto2-313m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
+  # Chronos-3 head-only diverges at 1e-3 (softplus increments then sinh un-transform amplify updates).
+  chronos3-25m: {head: 1.0e-4, lora: 3.0e-4, full: 3.0e-5}
+  chronos3-46m: {head: 1.0e-4, lora: 3.0e-4, full: 3.0e-5}
+  chronos3-156m: {head: 1.0e-4, lora: 3.0e-4, full: 3.0e-5}
 ft:
   max_steps: 2000
   batch_size: 32

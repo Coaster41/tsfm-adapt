@@ -47,3 +47,24 @@ def test_loop_improves_val_and_restores_best(data):
     assert r.steps == 20 and r.n_evals == 3
     assert r.best_val_loss <= r.zs_val_loss
     assert r.compute_s > 0 and r.params.trainable == 591_360
+
+
+def test_micro_batches_match_full_batch(data):
+    from types import SimpleNamespace
+
+    from tsfm_adapt.finetune.loop import Chunker, _train_step
+    from tsfm_adapt.models.baselines import NBeatsAdapter
+
+    train, _ = data
+    ctx, y = map(torch.stack, zip(*[map(torch.from_numpy, train.get(i)) for i in range(8)]))
+    grads = []
+    for size in (8, 2):
+        torch.manual_seed(0)
+        a = NBeatsAdapter(256, train.prediction_length)
+        params = list(a.module.parameters())
+        opt = torch.optim.SGD(params, lr=0.0)
+        cfg = SimpleNamespace(bf16=False, grad_clip=1e9)
+        _train_step(a, opt, params, ctx, y, torch.tensor(a.quantile_levels),
+                    train.prediction_length, cfg, Chunker(size))
+        grads.append(torch.cat([p.grad.flatten() for p in params if p.grad is not None]))
+    torch.testing.assert_close(grads[0], grads[1], rtol=1e-4, atol=1e-6)
