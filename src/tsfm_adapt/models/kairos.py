@@ -110,6 +110,10 @@ def _snapshot(repo: str) -> str:
 
 
 class KairosAdapter(ForecastAdapter):
+    # The decoder starts from identical placeholder tokens, which stay identical through
+    # every block, so decoder self-attention weights (q, k, the instance-wise RoPE net) cannot
+    # change the output at any horizon (grads ~1e-16).
+    structural_zero_grad = (r"decoder\.block\.\d+\.layer\.0\.SelfAttention\.(q|k|rotary_emb)\.",)
     patch_size = 128
     quantile_levels = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
     head_definition = (
@@ -168,7 +172,12 @@ class KairosAdapter(ForecastAdapter):
 
     def _pass(self, ctx: torch.Tensor, step: int) -> torch.Tensor:
         """One ``self(past_target, prediction_length)`` call -> [B, Q, step]."""
-        out = self.module(past_target=ctx, prediction_length=step)
+        try:
+            out = self.module(past_target=ctx, prediction_length=step)
+        except AssertionError:
+            # The library asserts its quantile output is NaN-free. That only fires once
+            # fine-tuned weights have blown up: return NaN so the loop records divergence.
+            return ctx.new_full((len(ctx), len(self.quantile_levels), step), float("nan"))
         return out.prediction_outputs[..., :step]
 
     def _branch(self, ctx: torch.Tensor, horizon: int, target: torch.Tensor | None) -> torch.Tensor:

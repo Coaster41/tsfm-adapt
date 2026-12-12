@@ -46,6 +46,8 @@ class ForecastAdapter(ABC):
     # Longest horizon the inference path produces without feeding predictions back.
     single_pass_horizon: int | None = None
     structural_zero_grad: tuple[str, ...] = ()
+    # regexes of parameters the forecast never uses (e.g. heads for other tasks): never trained
+    outside_forecast_graph: tuple[str, ...] = ()
 
     def __init__(self, device: str | torch.device = "cpu"):
         self.device = torch.device(device)

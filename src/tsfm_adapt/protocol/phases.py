@@ -76,6 +76,31 @@ def _batch(data: Data, n: int, budget: int = 4096, offset: int = 0):
     return (torch.stack([torch.from_numpy(c) for c, _ in pairs]), torch.stack([torch.from_numpy(t) for _, t in pairs]))
 
 
+# A tensor "has no gradient" if its max |grad| over the audit batches and steps is at most
+# this fraction of the model's largest: a softmax over one unmasked key leaves fp32 residue of
+# 1e-11 (Chronos-2) to 6e-8 (TimesFM-3 last layers); real gradients are >= ~1e-4 relative.
+ZERO_GRAD_REL = 1e-6
+
+
+@torch.no_grad()
+def _merge_lora(m) -> float:
+    """Fold a LoRA layer's delta into its base weight, then zero lora_B. Returns the base
+    layer's forward scale k (y = k x W^T + b): u-muP layers (``unit_scaling.Linear``, Toto-2)
+    have k = 1/sqrt(fan_in), so the delta is added as dW / k; peft's own merge assumes k = 1."""
+    base = m.get_base_layer()
+    W = base.weight
+    k = 1.0
+    if W.dim() == 2:
+        eye = torch.eye(W.shape[1], device=W.device, dtype=W.dtype)
+        y = base(eye) - base(torch.zeros_like(eye[:1]))  # [in, out] = k * W^T
+        k = float((y * W.T).sum() / (W.T * W.T).sum())
+    for name in m.active_adapters:
+        if name in m.lora_A:
+            W += (m.get_delta_weight(name) / k).to(W.dtype)
+            m.lora_B[name].weight.zero_()
+    return k
+
+
 def run_audit(task: dict, cfg: dict, device) -> list[dict]:
     """Every intended trainable param gets a nonzero grad (except declared structural
     zeros, which must be exactly zero); frozen params and buffers are bit-identical after
@@ -106,13 +131,13 @@ def run_audit(task: dict, cfg: dict, device) -> list[dict]:
         scaled_pinball(a.forward_train(ctx, y, h).float(), y, ctx, levels).backward()
         for n, p in trainable.items():
             if p.grad is not None:
-                gsum[n] += p.grad.detach().float().abs().sum()
+                gsum[n] = torch.maximum(gsum[n], p.grad.detach().float().abs().max())
+    # structural-zero claims are judged on these fp32 eval-mode grads (bf16 training steps
+    # leave larger rounding residue in a softmax over one key)
+    g_eval = {n: float(g) for n, g in gsum.items()}
+    zero_at_init = {n for n, g in gsum.items() if float(g) <= ZERO_GRAD_REL * max(float(v) for v in gsum.values())}
     structural = [re.compile(r) for r in a.structural_zero_grad]
-    zero = [n for n, g in gsum.items() if float(g) == 0.0]
     nonfinite = [n for n, g in gsum.items() if not math.isfinite(float(g))]
-    expected_zero = [n for n in zero if any(r.search(n) for r in structural)]
-    unexpected_zero = [n for n in zero if n not in expected_zero]
-    structural_nonzero = [n for n, g in gsum.items() if float(g) != 0.0 and any(r.search(n) for r in structural)]
 
     # 20 optimizer steps in train mode at the grid centre
     try:
@@ -125,26 +150,38 @@ def run_audit(task: dict, cfg: dict, device) -> list[dict]:
     for k in range(cfg.get("steps", 20)):
         ctx, y = (t.to(a.device) for t in _batch(data, 32, offset=(32 * k) % 2048))
         _train_step(a, opt, list(trainable.values()), ctx, y, levels, h, step_cfg, Chunker(32))
+        # grads stay on the params after the step: accumulate them too (LoRA A gets zero
+        # grad while B is still exactly zero, i.e. before the first step)
+        for n, p in trainable.items():
+            if p.grad is not None:
+                gsum[n] = torch.maximum(gsum[n], p.grad.detach().float().abs().max())
+    gmax = max(float(v) for v in gsum.values())
+    zero = [n for n, g in gsum.items() if float(g) <= ZERO_GRAD_REL * gmax]
+    geval_max = max(g_eval.values())
+    is_struct = {n: any(r.search(n) for r in structural) for n in trainable}
+    expected_zero = [n for n in trainable if is_struct[n] and g_eval[n] <= ZERO_GRAD_REL * geval_max]
+    structural_nonzero = [n for n in trainable if is_struct[n] and n not in expected_zero]
+    unexpected_zero = [n for n in zero if not is_struct[n]]
+    zero = sorted(set(zero) | set(expected_zero))
     frozen_changed = [n for n, p in named.items() if not p.requires_grad and not torch.equal(p, frozen0[n])]
     buffers_changed = [n for n, b in a.module.named_buffers() if n in buffers0 and not torch.equal(b, buffers0[n])]
-    with_grad = [n for n in trainable if float(gsum[n]) != 0.0]
+    with_grad = [n for n in trainable if n not in zero]
     not_moved = [n for n in with_grad if torch.equal(trainable[n], train0[n])]
     head_violation = []
     if method == "head":
         head_violation = [n for n in trainable if not any(n.startswith(p) for p in a.head_prefixes)]
 
-    merge_diff = math.nan
+    merge_diff, nonunit = math.nan, []
     if method == "lora":
         a.module.eval()
         ctx, _ = _batch(data, 16, offset=4000 - 16)
         ctx = ctx.to(a.device)
         with torch.no_grad():
             before = a.forward(ctx, h).float()
-            for m in a.module.modules():
-                if isinstance(m, LoraLayer):
-                    m.merge()
+            base_scales = [_merge_lora(m) for m in a.module.modules() if isinstance(m, LoraLayer)]
             after = a.forward(ctx, h).float()
         merge_diff = float((before - after).abs().max() / before.abs().max().clamp(min=1.0))
+        nonunit = sorted({round(k, 6) for k in base_scales if abs(k - 1) > 1e-6})
 
     ok = (not unexpected_zero and not nonfinite and not frozen_changed and not not_moved
           and not head_violation and not structural_nonzero and (method != "lora" or merge_diff < 1e-3))
@@ -152,12 +189,14 @@ def run_audit(task: dict, cfg: dict, device) -> list[dict]:
         "model": model, "method": method, "trainable_params": pc.trainable, "total_params": pc.total,
         "head_share": pc.head_share, "n_lora_modules": len(pc.lora_modules),
         "n_trainable_tensors": len(trainable), "n_zero_grad": len(zero),
-        "expected_zero_grad": ";".join(expected_zero)[:2000], "unexpected_zero_grad": ";".join(unexpected_zero)[:2000],
+        "expected_zero_grad": ";".join(expected_zero)[:2000],
+        "structural_eval_grad_rel_max": max((g_eval[n] / geval_max for n in trainable if is_struct[n]), default=math.nan), "unexpected_zero_grad": ";".join(unexpected_zero)[:2000],
         "unexpected_zero_grad_numel": sum(trainable[n].numel() for n in unexpected_zero),
         "structural_but_nonzero": ";".join(structural_nonzero), "nonfinite_grad": ";".join(nonfinite),
         "frozen_changed": ";".join(frozen_changed)[:2000], "buffers_changed": ";".join(buffers_changed)[:2000],
         "trainable_not_moved": ";".join(not_moved)[:2000], "head_violation": ";".join(head_violation)[:2000],
-        "lora_merge_rel_diff": merge_diff, "audit_lr": lr, "pass": ok,
+        "lora_merge_rel_diff": merge_diff, "lora_base_forward_scales": str(nonunit), "n_zero_grad_at_init": len(zero_at_init),
+        "audit_lr": lr, "pass": ok,
     }]
 
 

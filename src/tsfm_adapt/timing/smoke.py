@@ -25,6 +25,7 @@ from tsfm_adapt.timing.micro import Setting, Stepper
 GIFT_RESULTS = Path("/srv/disk00/ctadler/gift-eval/results")
 PUBLISHED = {
     "chronos2-120m": "chronos-2", "moirai2-11m": "Moirai2", "timesfm25-200m": "TimesFM-2.5",
+    "flowstate-r1.1": "FlowState-r1.1", "kairos-23m": "Kairos_23m",
 }
 
 
@@ -50,6 +51,7 @@ def run(make_adapter: Callable[[], ForecastAdapter], datasets: list[dict], steps
     adapter = make_adapter()
     for d in datasets:
         ds = GiftDataset(d["name"], d["term"])
+        adapter.set_task(**ds.task_kwargs())  # FlowState: scale factor from the frequency
         spec = SplitSpec.for_dataset(ds, d["context_length"])
         test = eval_windows(ds.series, spec, "test", max_test_windows, seed=0)
         y, q = forecast(adapter, test, 64, bf16=False)

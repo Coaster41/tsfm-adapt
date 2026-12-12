@@ -12,19 +12,22 @@ a result).
 
 from __future__ import annotations
 
+import json
 import multiprocessing as mp
 import time
 from collections.abc import Callable
 from dataclasses import asdict
 
 import numpy as np
+import pandas as pd
 
 from tsfm_adapt.data.gift import GiftDataset
 from tsfm_adapt.data.windows import SplitSpec, eval_windows, nested_train_windows
 from tsfm_adapt.finetune.loop import FTConfig, finetune, forecast
 from tsfm_adapt.metrics import evaluate
 from tsfm_adapt.models.base import ForecastAdapter
-from tsfm_adapt.models.baselines import LEVELS, autoarima_forecast
+from tsfm_adapt.data.custom import load_dataset
+from tsfm_adapt.models.baselines import ARIMA_MAX_WINDOWS, LEVELS, autoarima_forecast
 from tsfm_adapt.timing.env import SharingMonitor
 
 
@@ -82,15 +85,15 @@ def run(
 def _arima_one(args: tuple) -> tuple[np.ndarray, float]:
     ctx, h, season = args
     t0 = time.perf_counter()
-    q = autoarima_forecast(ctx, h, season)
-    return q, time.perf_counter() - t0
+    q, method = autoarima_forecast(ctx, h, season, return_method=True)
+    return q, time.perf_counter() - t0, method
 
 
 def run_arima(dataset: str, term: str, context_length: int, n_windows: int, processes: int) -> dict:
     """AutoARIMA on a seeded subsample of test windows, ``processes`` CPU workers."""
-    ds = GiftDataset(dataset, term)
+    ds = load_dataset(dataset, term)
     spec = SplitSpec.for_dataset(ds, context_length)
-    test = eval_windows(ds.series, spec, "test", n_windows, seed=0)
+    test = eval_windows(ds.series, spec, "test", min(n_windows, ARIMA_MAX_WINDOWS), seed=0)
     pairs = [test.get(i) for i in range(len(test))]
     t0 = time.perf_counter()
     with mp.get_context("spawn").Pool(processes) as pool:
@@ -99,6 +102,7 @@ def run_arima(dataset: str, term: str, context_length: int, n_windows: int, proc
     y = np.stack([t for _, t in pairs])
     q = np.stack([o[0] for o in out])
     per = [o[1] for o in out]
+    methods = pd.Series([o[2] for o in out]).value_counts().to_dict()
     m = evaluate(y, q, LEVELS, [test.history(i) for i in range(len(test))], ds.seasonality)
     return {
         "model": "autoarima", "method": "local-fit", "dataset": dataset, "term": term,
@@ -106,5 +110,6 @@ def run_arima(dataset: str, term: str, context_length: int, n_windows: int, proc
         "n_test_windows": len(test), "arima_processes": processes, "wall_s": wall,
         "fit_predict_s_per_window_median": float(np.median(per)),
         "fit_predict_s_per_window_mean": float(np.mean(per)),
+        "arima_methods": json.dumps(methods), "seasonality": ds.seasonality,
         **{f"zs_{k}": v for k, v in m.items()},
     }

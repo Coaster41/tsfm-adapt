@@ -1,0 +1,8 @@
+# Gates 2-3: ZS sanity vs published gift-eval numbers + 20-step FT per method.
+models: [moirai2-11m, flowstate-r1.1, kairos-23m]
+datasets:
+  - {name: m4_hourly, term: short, context_length: 2048}
+  - {name: hospital, term: short, context_length: 2048}
+  - {name: electricity/H, term: short, context_length: 2048}
+steps: 20
+max_test_windows: 2000

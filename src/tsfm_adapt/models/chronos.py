@@ -108,6 +108,18 @@ class Chronos2Adapter(_ChronosAdapter):
 
 
 class Chronos3Adapter(_ChronosAdapter):
+    # Group attention over one series: the whole q/k path (q, k, their norms, the length
+    # gain and the series RoPE signal) only shapes a softmax over a single key.
+    structural_zero_grad = (
+        r"encoder\.block\.\d+\.layer\.1\.self_attention\.(q|k|q_norm|k_norm)\.",
+        r"encoder\.block\.\d+\.layer\.1\.self_attention\.logn_gain$",
+        r"encoder\.block\.\d+\.layer\.1\.series_rope\.",
+    )
+    # aggregation_head only runs with an aggregation_mask (quantiles of the horizon's
+    # sum/max/min); the text projector and row tags only with text inputs (without text the
+    # model uses its learned no-text token, which is trained).
+    outside_forecast_graph = (r"^aggregation_head\.", r"^text\.(projector|tags)\.")
+
     def _upsampled(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         """``Chronos3Pipeline._predict_upsampled`` with ``_upsampled_rows`` for singleton groups."""
         cfg = self.module.chronos_config

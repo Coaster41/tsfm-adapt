@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import re
+
 from dataclasses import dataclass
 
 from peft import LoraConfig, inject_adapter_in_model
@@ -54,6 +56,11 @@ def apply_method(adapter: ForecastAdapter, method: str, lora_rank: int = 8) -> P
         module.to(adapter.device)
     else:
         raise ValueError(f"unknown method {method!r}; expected one of {METHODS}")
+    if adapter.outside_forecast_graph:
+        pat = re.compile("|".join(adapter.outside_forecast_graph))
+        for name, p in module.named_parameters():
+            if pat.search(name):
+                p.requires_grad_(False)
     trainable = sum(p.numel() for p in module.parameters() if p.requires_grad)
     total = sum(p.numel() for n, p in module.named_parameters() if "lora_" not in n)
     head = sum(p.numel() for n, p in module.named_parameters()

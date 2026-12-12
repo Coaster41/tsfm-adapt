@@ -1,3 +1,17 @@
+# Round 3 (2026-12-12/13): pilot protocol, correctness gates, pilot
+
+## Round-3 gate log
+| Gate | Status | Evidence |
+|---|---|---|
+| A1 FlowState r1.1 + Kairos adapters | PASS | `src/tsfm_adapt/models/{flowstate,kairos}.py`. Kairos-23m (Apache-2.0; sizes 10m/23m/50m) vs the authors' code under transformers 4.56 in a reference venv: max abs diff 7.6e-6. Library-path parity: `results/gates/c4_parity.md` (exactly 0 for both). FlowState has native quantile outputs 0.1–0.9 |
+| A2 teacher forcing | PASS (code + CPU tests) | `tests/test_teacher_forcing.py`: with its own forecasts fed back, the TF path reproduces AR decoding for TimesFM-2.5, TiRex-2 and Kairos; block 0 = ZS for Moirai-2; Toto-2 on observed rows; single-pass models identical. GPU checks: C2 "long" and C3 |
+| C4 part 1 ZS = library predict | PASS | `scripts/check_zs_parity.py` → `results/gates/c4_parity.md`: 21 checkpoints × H 48/480, relative diff 0 except TimesFM-2.5 at H = 480 (2.7e-7). Moirai-2/MoiraiX leading-NaN handling fixed on the way (was 1–14% off on such rows) |
+| B2 LR range test + rule | PASS | Jobs 43455 (sweep to 1e-1, superseded), 43463 (to 10). `results/r3/lrrange/`, `configs/lr_grid.yaml` (from `scripts/make_lr_grid.py`). Rule: diverge at EMA > 1.5× min, centre = lr_div/10, grid ×{1/4,1,4}; all 55 pairs diverge in the sweep |
+| A6 storage I/O | PASS | `results/r3/storage_io.json`: 662 MB bf16 delta, 1.6 s /scratch, 2.7 s NAS |
+| A7 AutoARIMA caps | PASS | `results/r3/arima/`: ett1/15T 1.2 s/window (MSTL+ARIMA, 100 windows) |
+
+---
+
 # Handoff: overnight FT-cost benchmark (2026-12-12)
 
 **Headline numbers** (from `docs/TIMING_REPORT.md`):

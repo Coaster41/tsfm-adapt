@@ -1,0 +1,8 @@
+# Part D AutoARIMA reference (CPU, capped: <= 100 seeded test windows; season > 24 -> MSTL).
+datasets:
+  - {name: "custom:nar_pos", term: short, context_length: 512}
+  - {name: "custom:dysts", term: short, context_length: 512}
+  - {name: "custom:ecg", term: short, context_length: 512}
+  - {name: electricity/H, term: short, context_length: 512}
+arima_windows: 100
+arima_processes: 12

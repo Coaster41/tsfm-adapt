@@ -4,7 +4,9 @@ Range test: from the pretrained weights, ``steps`` AdamW steps (same loss, batch
 grad clipping, bf16 and trainable set as the FT loop) with the LR raised exponentially
 from ``lr_min`` to ``lr_max``, one fresh training batch per step. The training loss is
 smoothed with an EMA (beta 0.9, bias-corrected). The run *diverges* at the first step
-where the loss is non-finite or the EMA exceeds ``div_factor`` x the lowest EMA so far.
+where the loss is non-finite or the EMA exceeds ``div_factor`` (1.5) x the lowest EMA so far.
+(Pinball loss is bounded here: a destroyed model scores only ~4-5x the pretrained loss, so
+a 4x criterion fired 1-2 decades after the loss had clearly degraded; see DECISIONS.md.)
 
 Rule (``lr_grid``), applied identically to every (model, method):
     lr_div    = LR at the divergence step (``lr_max`` if the sweep never diverges)
@@ -46,7 +48,7 @@ class RangeTestConfig:
     lora_rank: int = 8
     seed: int = 0
     ema_beta: float = 0.9
-    div_factor: float = 4.0
+    div_factor: float = 1.5
 
 
 def lr_range_test(adapter: ForecastAdapter, train: Windows, cfg: RangeTestConfig) -> dict:
@@ -106,6 +108,21 @@ def lr_grid(lr_div: float) -> dict:
     centre = lr_div / CENTRE_DIVISOR
     grid = [float(f"{centre * m:.3g}") for m in GRID_MULTIPLIERS]
     return {"lr_centre": float(f"{centre:.3g}"), "lr_grid": grid}
+
+
+def lr_div_from_trace(trace: str, div_factor: float, min_step: int = 5) -> tuple[float | None, int | None]:
+    """Re-apply the divergence criterion to a stored trace (lr, loss, EMA): first step with
+    a non-finite EMA, or (from ``min_step`` on) EMA > div_factor x the lowest EMA so far.
+    (None, None) if the trace never meets it. Valid for any div_factor <= the one the sweep
+    ran with, since the sweep stops at its own divergence step."""
+    best = math.inf
+    for i, (lr, _, ema) in enumerate(parse_trace(trace)):
+        if not math.isfinite(ema):
+            return float(lr), i
+        best = min(best, ema)
+        if i >= min_step and ema > div_factor * best:
+            return float(lr), i
+    return None, None
 
 
 def parse_trace(trace: str) -> np.ndarray:

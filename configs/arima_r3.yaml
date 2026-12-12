@@ -1,0 +1,6 @@
+# A7: capped AutoARIMA re-time (<=100 seeded test windows; season > 24 -> MSTL + AutoARIMA).
+datasets:
+  - {name: ett1/15T, term: medium, context_length: 2048}
+  - {name: m4_hourly, term: short, context_length: 512}
+arima_windows: 100
+arima_processes: 8

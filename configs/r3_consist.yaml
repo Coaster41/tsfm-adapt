@@ -1,0 +1,6 @@
+# C3: teacher-forced vs inference-path val loss over checkpoints, rollout models at H = 720.
+models: [moirai2-11m, timesfm25-200m, kairos-23m, tirex2-83m]
+methods: [head, lora, full]
+dataset: {name: ett1/15T, term: long, context_length: 1024, max_val_windows: 256}
+budget: 4096
+ft: {max_steps: 1000, eval_every: 50, max_val_windows: 256}

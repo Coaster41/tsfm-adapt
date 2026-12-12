@@ -76,6 +76,12 @@ class FlowStateAdapter(ForecastAdapter):
         return r"model\.encoder\.layers\.\d+\.(mlp\.(w1|w2|w3)|ssm\.output_gate)"
 
     def _group_forward(self, x: torch.Tensor, horizon: int) -> torch.Tensor:
+        # The S5 scan uses complex tensors, which have no bf16 kernels: always fp32
+        # (the library's own predict also runs fp32).
+        with torch.autocast(x.device.type, enabled=False):
+            return self._group_forward_fp32(x.float(), horizon)
+
+    def _group_forward_fp32(self, x: torch.Tensor, horizon: int) -> torch.Tensor:
         out = self.module(
             past_values=x.unsqueeze(-1), scale_factor=self.scale_factor,
             prediction_length=horizon, batch_first=True,

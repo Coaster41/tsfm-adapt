@@ -54,7 +54,12 @@ def run_micro(task: dict, cfg: dict, device: torch.device) -> list[dict]:
 
 def run_ft(task: dict, cfg: dict, device: torch.device) -> list[dict]:
     d = task["dataset"]
-    lr = cfg.get("lr_override", {}).get(task["model"], cfg["lr"])[task["method"]]
+    if cfg.get("lr_from_grid"):  # round 3: the protocol's grid centre (configs/lr_grid.yaml)
+        from tsfm_adapt.protocol.common import load_lr_grid
+
+        lr = load_lr_grid()[task["model"]][task["method"]]["centre"]
+    else:
+        lr = cfg.get("lr_override", {}).get(task["model"], cfg["lr"])[task["method"]]
     ft = FTConfig(method=task["method"], **cfg["ft"], lr=lr)
     horizon = GiftDataset(d["name"], d["term"]).prediction_length
     row = realistic.run(

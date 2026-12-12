@@ -225,8 +225,9 @@ class TimesFM25Adapter(TimesFMAdapter):
 
 class TimesFM3Adapter(TimesFMAdapter):
     name = "timesfm3-331m"
-    # Variate attention over a single variate: softmax over one key, zero grad for q/k.
-    structural_zero_grad = (r"\.var_attn\.(query|key)_proj\.",)
+    # Variate attention over a single variate: softmax over one key, so the q/k path (projections,
+    # their norms and the per-dim scale) gets no gradient.
+    structural_zero_grad = (r"\.var_attn\.(query_proj|key_proj|query_ln|key_ln|per_dim_scale)\.",)
     hf_id = "google/timesfm-3.0-pytorch"
     head_definition = "output_head: Linear(1280 -> 64 steps x 9 quantiles)"
 

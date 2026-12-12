@@ -1,9 +1,9 @@
 # B2: LR range test per (model, method). Fixed dataset (not a pilot dataset): m4_hourly short,
-# context 512, H 48, from the nested 4096-window draw. 100 steps, LR 1e-6 -> 1e-1 (exponential).
+# context 512, H 48, from the nested 4096-window draw. 140 steps, LR 1e-6 -> 10 (exponential, 20 steps/decade).
 models: [chronos2-28m, chronos3-25m, toto2-22m, timestral-28m, moirai2-11m, flowstate-r1.1, kairos-23m,
          timestral-5m, timestral-123m, timestral-209m, chronos3-46m, chronos3-156m,
          toto2-4m, toto2-313m, chronos2-120m, timesfm25-200m, timesfm3-331m, tirex2-83m, nbeats]
 methods: [head, lora, full]
 dataset: {name: m4_hourly, term: short, context_length: 512}
 budget: 4096
-range: {lr_min: 1.0e-6, lr_max: 1.0e-1, steps: 100, batch_size: 32, div_factor: 4.0}
+range: {lr_min: 1.0e-6, lr_max: 10.0, steps: 140, batch_size: 32, div_factor: 1.5}

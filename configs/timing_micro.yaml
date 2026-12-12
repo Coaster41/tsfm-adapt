@@ -5,7 +5,7 @@
 #   long   = ett1/15T long     (H=720)
 models: [moirai2-11m, chronos2-28m, chronos2-120m, chronos3-25m, chronos3-46m, chronos3-156m,
          timesfm25-200m, timesfm3-331m, toto2-4m, toto2-22m, toto2-313m, tirex2-83m,
-         timestral-5m, timestral-28m, timestral-123m, timestral-209m, moiraix-dec]
+         timestral-5m, timestral-28m, timestral-123m, timestral-209m, moiraix-dec, flowstate-r1.1, kairos-23m]
 methods: [head, lora, full]
 settings:
   - {name: short, dataset: m4_hourly, term: short, context_length: 512}

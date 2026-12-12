@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,7 +27,7 @@ MODELS_R3 = [
     # large + diversity
     "timesfm25-200m", "timesfm3-331m", "tirex2-83m",
 ]
-LR_GRID_FILE = Path("configs/lr_grid.yaml")
+LR_GRID_FILE = Path(os.environ.get("TSFM_LR_GRID", "configs/lr_grid.yaml"))
 
 
 @dataclass
