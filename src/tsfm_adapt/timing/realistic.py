@@ -7,15 +7,19 @@ a result).
 
 from __future__ import annotations
 
+import multiprocessing as mp
 import time
 from collections.abc import Callable
 from dataclasses import asdict
+
+import numpy as np
 
 from tsfm_adapt.data.gift import GiftDataset
 from tsfm_adapt.data.windows import SplitSpec, eval_windows, sample_train_windows
 from tsfm_adapt.finetune.loop import FTConfig, finetune, forecast
 from tsfm_adapt.metrics import evaluate
 from tsfm_adapt.models.base import ForecastAdapter
+from tsfm_adapt.models.baselines import LEVELS, autoarima_forecast
 from tsfm_adapt.timing.env import SharingMonitor
 
 
@@ -68,3 +72,34 @@ def run(
         **mon.fields(),
     }
     return row
+
+
+def _arima_one(args: tuple) -> tuple[np.ndarray, float]:
+    ctx, h, season = args
+    t0 = time.perf_counter()
+    q = autoarima_forecast(ctx, h, season)
+    return q, time.perf_counter() - t0
+
+
+def run_arima(dataset: str, term: str, context_length: int, n_windows: int, processes: int) -> dict:
+    """AutoARIMA on a seeded subsample of test windows, ``processes`` CPU workers."""
+    ds = GiftDataset(dataset, term)
+    spec = SplitSpec.for_dataset(ds, context_length)
+    test = eval_windows(ds.series, spec, "test", n_windows, seed=0)
+    pairs = [test.get(i) for i in range(len(test))]
+    t0 = time.perf_counter()
+    with mp.get_context("spawn").Pool(processes) as pool:
+        out = pool.map(_arima_one, [(c, spec.prediction_length, ds.seasonality) for c, _ in pairs])
+    wall = time.perf_counter() - t0
+    y = np.stack([t for _, t in pairs])
+    q = np.stack([o[0] for o in out])
+    per = [o[1] for o in out]
+    m = evaluate(y, q, LEVELS, [test.history(i) for i in range(len(test))], ds.seasonality)
+    return {
+        "model": "autoarima", "method": "local-fit", "dataset": dataset, "term": term,
+        "freq": ds.freq, "context_length": context_length, "horizon": spec.prediction_length,
+        "n_test_windows": len(test), "arima_processes": processes, "wall_s": wall,
+        "fit_predict_s_per_window_median": float(np.median(per)),
+        "fit_predict_s_per_window_mean": float(np.mean(per)),
+        **{f"zs_{k}": v for k, v in m.items()},
+    }

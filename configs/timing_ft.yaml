@@ -1,0 +1,37 @@
+# Phase B: real FT to early stop. Tasks run dataset-major (all models on the first
+# dataset first) so a short night cuts datasets, not models.
+models: [moirai2-11m, chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, tirex2-83m,
+         timestral-28m, nbeats, chronos2-28m, timestral-209m, chronos3-156m, timesfm3-331m,
+         moiraix-dec]
+methods: [head, lora, full]
+# Randomly initialised baselines: only full training is meaningful.
+full_only: [nbeats]
+datasets:
+  - {name: m4_hourly, term: short, context_length: 512, budgets: [64, 1024, 16384]}
+  - {name: ett1/15T, term: medium, context_length: 2048, budgets: [64, 1024, 16384]}
+  - {name: hospital, term: short, context_length: 64, budgets: [64, 1024, 16384]}
+  - {name: us_births/D, term: short, context_length: 1024, budgets: [64, 1024, 16384]}
+lr: {head: 1.0e-3, lora: 3.0e-4, full: 3.0e-5}
+# Toto-2 is u-muP (unit-scaled linears): plain AdamW moves it ~sqrt(d) less per step,
+# so its body/head LRs are raised (LoRA matrices are ordinary layers: unchanged).
+lr_override:
+  toto2-4m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
+  toto2-22m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
+  toto2-313m: {head: 3.0e-3, lora: 3.0e-4, full: 3.0e-4}
+ft:
+  max_steps: 2000
+  batch_size: 32
+  eval_every: 50
+  patience: 5
+  weight_decay: 0.0
+  grad_clip: 1.0
+  lora_rank: 8
+  bf16: true
+  num_workers: 2
+  max_val_windows: 512
+  eval_batch_size: 128
+  seed: 0
+max_test_windows: 1024
+# AutoARIMA (phase `arima`, CPU job): seeded subsample of test windows per dataset.
+arima_windows: 64
+arima_processes: 8

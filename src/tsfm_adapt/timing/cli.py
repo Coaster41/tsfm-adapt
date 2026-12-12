@@ -1,4 +1,4 @@
-"""Timing entrypoint: ``python -m tsfm_adapt.timing.cli {micro,ft} CONFIG``.
+"""Timing entrypoint: ``python -m tsfm_adapt.timing.cli {smoke,micro,ft,arima} CONFIG``.
 
 Both phases expand their config into an ordered task list and run as a pool of
 identical workers (one per GPU, e.g. a Slurm array). A worker claims the next task by
@@ -19,9 +19,10 @@ import pandas as pd
 import torch
 import yaml
 
+from tsfm_adapt.data.gift import GiftDataset
 from tsfm_adapt.finetune.loop import FTConfig
 from tsfm_adapt.models import load_adapter
-from tsfm_adapt.timing import micro, realistic
+from tsfm_adapt.timing import micro, realistic, smoke
 from tsfm_adapt.timing.env import snapshot
 
 
@@ -35,6 +36,8 @@ def ft_tasks(cfg: dict) -> list[dict]:
     tasks = []
     for d in cfg["datasets"]:
         for budget, model, method in itertools.product(d["budgets"], cfg["models"], cfg["methods"]):
+            if model in cfg.get("full_only", []) and method != "full":
+                continue
             tid = f"B__{d['name'].replace('/', '-')}__{d['term']}__{budget}__{model}__{method}"
             tasks.append({"id": tid, "model": model, "method": method, "dataset": d, "budget": budget})
     return tasks
@@ -51,15 +54,42 @@ def run_micro(task: dict, cfg: dict, device: torch.device) -> list[dict]:
 
 def run_ft(task: dict, cfg: dict, device: torch.device) -> list[dict]:
     d = task["dataset"]
-    ft = FTConfig(method=task["method"], **cfg["ft"], lr=cfg["lr"][task["method"]])
+    lr = cfg.get("lr_override", {}).get(task["model"], cfg["lr"])[task["method"]]
+    ft = FTConfig(method=task["method"], **cfg["ft"], lr=lr)
+    horizon = GiftDataset(d["name"], d["term"]).prediction_length
     row = realistic.run(
-        lambda: load_adapter(task["model"], device), d["name"], d["term"],
-        d["context_length"], task["budget"], ft, cfg["max_test_windows"],
+        lambda: load_adapter(task["model"], device, context_length=d["context_length"], horizon=horizon),
+        d["name"], d["term"], d["context_length"], task["budget"], ft, cfg["max_test_windows"],
     )
     return [row]
 
 
-PHASES = {"micro": (micro_tasks, run_micro), "ft": (ft_tasks, run_ft)}
+def smoke_tasks(cfg: dict) -> list[dict]:
+    return [{"id": f"S__{m}", "model": m} for m in cfg["models"]]
+
+
+def run_smoke(task: dict, cfg: dict, device: torch.device) -> list[dict]:
+    return smoke.run(lambda: load_adapter(task["model"], device), cfg["datasets"],
+                     cfg["steps"], cfg["max_test_windows"])
+
+
+def arima_tasks(cfg: dict) -> list[dict]:
+    return [{"id": f"C__{d['name'].replace('/', '-')}__{d['term']}", "model": "autoarima", "dataset": d}
+            for d in cfg["datasets"]]
+
+
+def run_arima(task: dict, cfg: dict, device: torch.device) -> list[dict]:
+    d = task["dataset"]
+    return [realistic.run_arima(d["name"], d["term"], d["context_length"],
+                                cfg["arima_windows"], cfg["arima_processes"])]
+
+
+PHASES = {
+    "micro": (micro_tasks, run_micro),
+    "ft": (ft_tasks, run_ft),
+    "arima": (arima_tasks, run_arima),
+    "smoke": (smoke_tasks, run_smoke),
+}
 
 
 def main() -> None:

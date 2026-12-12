@@ -1,0 +1,19 @@
+# Phase A: microbenchmarks. One task per model; all methods x settings x batch sizes.
+# Settings are real (dataset, term, context) triples from the GIFT-Eval pool:
+#   short  = m4_hourly short   (H=48)
+#   medium = electricity/H medium (H=480)
+#   long   = ett1/15T long     (H=720)
+models: [moirai2-11m, chronos2-28m, chronos2-120m, chronos3-25m, chronos3-46m, chronos3-156m,
+         timesfm25-200m, timesfm3-331m, toto2-4m, toto2-22m, toto2-313m, tirex2-83m,
+         timestral-5m, timestral-28m, timestral-123m, timestral-209m, moiraix-dec]
+methods: [head, lora, full]
+settings:
+  - {name: short, dataset: m4_hourly, term: short, context_length: 512}
+  - {name: medium, dataset: electricity/H, term: medium, context_length: 2048}
+  - {name: long, dataset: ett1/15T, term: long, context_length: 4096}
+batch_sizes: [8, 32, 128]
+fp32_batch_size: 32
+warmup: 10
+measure: 50
+max_batch_cap: 4096
+lora_rank: 8
