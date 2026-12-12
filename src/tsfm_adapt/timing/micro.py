@@ -74,7 +74,7 @@ class Stepper:
 
     def step(self, ctx: torch.Tensor, y: torch.Tensor, h: int, bf16: bool) -> float:
         with torch.autocast("cuda", torch.bfloat16, enabled=bf16):
-            q = self.adapter.forward(ctx, h)
+            q = self.adapter.forward_train(ctx, y, h)
         loss = scaled_pinball(q, y, ctx, self.levels)
         self.opt.zero_grad(set_to_none=True)
         loss.backward()

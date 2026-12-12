@@ -17,7 +17,7 @@ from __future__ import annotations
 import torch
 from toto2 import Toto2Model
 
-from tsfm_adapt.models.base import ForecastAdapter
+from tsfm_adapt.models.base import ForecastAdapter, block_teacher_forcing
 
 _PATCH = 32
 _GLUONTS_FORECAST_KWARGS = dict(
@@ -75,6 +75,22 @@ class TotoAdapter(ForecastAdapter):
     patch_size = _PATCH
     head_definition = "output_head: OutputResidualMLP (linear1, linear2, skip_proj) -> 32 steps x 9 quantiles"
     decode_block_size = 768
+    single_pass_horizon = 768
+    teacher_forcing = (
+        "block (H > 768 only): block k forecast from context + true target[:768k] via the "
+        "same forecast call; within a block Toto predicts from masked tokens (no feedback)"
+    )
+
+    def forward_train(self, context: torch.Tensor, target: torch.Tensor, horizon: int) -> torch.Tensor:
+        """Within a 768-step block Toto reads masked future patches (no feedback); across
+        blocks the library feeds the median back through its KV cache. Teacher forcing
+        replaces that median with the truth: block k is the same forecast call on the
+        context extended by the true first 768k steps (the causal scaler and cache make
+        this equal to the cached decode, up to the real-space cap, which here uses the
+        extended context's bounds)."""
+        if horizon <= self.decode_block_size:
+            return self.forward(context, horizon)
+        return block_teacher_forcing(self.forward, context, target, horizon, self.decode_block_size)
 
     def _load(self) -> torch.nn.Module:
         return _Toto2.from_pretrained(self.hf_id).float().eval()

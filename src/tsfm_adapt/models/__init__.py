@@ -26,6 +26,10 @@ REGISTRY: dict[str, str] = {
     "timestral-28m": "timestral:Timestral28M",
     "timestral-123m": "timestral:Timestral123M",
     "timestral-209m": "timestral:Timestral209M",
+    "flowstate-r1.1": "flowstate:FlowStateAdapter",
+    "kairos-10m": "kairos:Kairos10M",
+    "kairos-23m": "kairos:Kairos23M",
+    "kairos-50m": "kairos:Kairos50M",
     "nbeats": "baselines:NBeatsAdapter",
 }
 

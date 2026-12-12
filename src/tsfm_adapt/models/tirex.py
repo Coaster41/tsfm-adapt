@@ -37,7 +37,7 @@ from tirex2 import load_model
 from tirex2.model.component.residual_block import ResidualBlock
 from torch import nn
 
-from tsfm_adapt.models.base import ForecastAdapter
+from tsfm_adapt.models.base import ForecastAdapter, block_teacher_forcing
 
 
 class _EagerResidualBlock(ResidualBlock):
@@ -71,6 +71,19 @@ class TiRex2Adapter(ForecastAdapter):
     @property
     def lora_targets(self) -> str:
         return r"stack\.\d+\.time_mixer\.(fwd_cell\.(in_proj|out_proj)|ffn\.(proj_up_gate|proj_up|proj_down))"
+
+    teacher_forcing = (
+        "block: pass k (320 steps) forecast from context + true target[:320k]; "
+        "independent batched passes (bidirectional xLSTM, no causal single-forward form)"
+    )
+    single_pass_horizon = 320
+    # Univariate inputs never reach the variate mixer or the reverse cell's combination.
+    structural_zero_grad = (r"\.variate_mixer\.", r"\.combination\.", r"\.bwd_cell\.")
+
+    def forward_train(self, context: torch.Tensor, target: torch.Tensor, horizon: int) -> torch.Tensor:
+        """Teacher forcing for H > 320: each 320-step pass sees the true history (trend
+        detection/differencing redone on it), which is exactly how TiRex-2 is pretrained."""
+        return block_teacher_forcing(self._single_pass, context, target, horizon, self.module.future_len)
 
     def forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         outs = []

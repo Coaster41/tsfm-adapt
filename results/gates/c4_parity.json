@@ -1,0 +1,5581 @@
+{
+ "tolerance": 0.0001,
+ "rows": [
+  "m4_hourly[0]",
+  "m4_hourly[1]",
+  "m4_hourly[4]",
+  "electricity[0]",
+  "electricity[1]",
+  "m4_hourly[5] +100 leading NaN",
+  "electricity[2] +100 leading NaN",
+  "electricity[3] +7 interior NaN"
+ ],
+ "models_run": [
+  "moirai2-11m",
+  "moiraix-dec"
+ ],
+ "runtime_s": 37.8,
+ "entries": [
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 18.6888427734375,
+   "max_abs_value": 70237.3125,
+   "max_rel_diff": 0.00026608140471544235,
+   "worst_row_rel": 0.030101985642969637,
+   "worst": {
+    "row": 6,
+    "step": 28,
+    "q": 8,
+    "ours": 352.4967041015625,
+    "ref": 333.807861328125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0078125,
+     "scale": 55590.8046875,
+     "rel": 1.405358322103349e-07,
+     "worst_step": 0,
+     "worst_q": 5,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.015625,
+     "scale": 70237.3125,
+     "rel": 2.2246010622914992e-07,
+     "worst_step": 42,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00146484375,
+     "scale": 4395.119140625,
+     "rel": 3.3328874670544074e-07,
+     "worst_step": 8,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 9.5367431640625e-06,
+     "scale": 33.2986946105957,
+     "rel": 2.8639991073487585e-07,
+     "worst_step": 44,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 6.103515625e-05,
+     "scale": 262.44122314453125,
+     "rel": 2.3256695544505524e-07,
+     "worst_step": 46,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.5605525970458984,
+     "scale": 27.129261016845703,
+     "rel": 0.020662287730499836,
+     "worst_step": 47,
+     "worst_q": 0,
+     "n_steps_over_tol": 48
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 18.6888427734375,
+     "scale": 620.850830078125,
+     "rel": 0.030101985642969637,
+     "worst_step": 28,
+     "worst_q": 8,
+     "n_steps_over_tol": 48
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 4.57763671875e-05,
+     "scale": 234.74334716796875,
+     "rel": 1.950060256861937e-07,
+     "worst_step": 13,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moirai2-11m vs NaN-padded call",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.03,
+   "t_total_s": 0.27,
+   "verdict": "info (library given the NaN-padded window)",
+   "informational": true,
+   "t_model_s": 34.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.015625,
+   "max_abs_value": 70237.3125,
+   "max_rel_diff": 2.2246010622914992e-07,
+   "worst_row_rel": 3.3328874670544074e-07,
+   "worst": {
+    "row": 1,
+    "step": 42,
+    "q": 7,
+    "ours": 69359.453125,
+    "ref": 69359.4375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0078125,
+     "scale": 55590.8046875,
+     "rel": 1.405358322103349e-07,
+     "worst_step": 0,
+     "worst_q": 5,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.015625,
+     "scale": 70237.3125,
+     "rel": 2.2246010622914992e-07,
+     "worst_step": 42,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00146484375,
+     "scale": 4395.119140625,
+     "rel": 3.3328874670544074e-07,
+     "worst_step": 8,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 9.5367431640625e-06,
+     "scale": 33.2986946105957,
+     "rel": 2.8639991073487585e-07,
+     "worst_step": 44,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 6.103515625e-05,
+     "scale": 262.44122314453125,
+     "rel": 2.3256695544505524e-07,
+     "worst_step": 46,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 3.814697265625e-06,
+     "scale": 26.82889747619629,
+     "rel": 1.4218613601284053e-07,
+     "worst_step": 17,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.00018310546875,
+     "scale": 627.3260498046875,
+     "rel": 2.918824569886876e-07,
+     "worst_step": 19,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 4.57763671875e-05,
+     "scale": 234.74334716796875,
+     "rel": 1.950060256861937e-07,
+     "worst_step": 13,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moirai2-11m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "library on rows with leading NaNs stripped (short-series semantics)",
+   "verdict": "PASS",
+   "t_model_s": 34.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 89.92822265625,
+   "max_abs_value": 71414.296875,
+   "max_rel_diff": 0.001259246769784149,
+   "worst_row_rel": 0.14060447219452907,
+   "worst": {
+    "row": 6,
+    "step": 451,
+    "q": 2,
+    "ours": 486.0458984375,
+    "ref": 575.97412109375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0234375,
+     "scale": 55590.8046875,
+     "rel": 4.2160749663100476e-07,
+     "worst_step": 237,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0234375,
+     "scale": 71414.296875,
+     "rel": 3.281905868375883e-07,
+     "worst_step": 259,
+     "worst_q": 1,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00341796875,
+     "scale": 4661.2822265625,
+     "rel": 7.332679258343489e-07,
+     "worst_step": 417,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.71661376953125e-05,
+     "scale": 38.905296325683594,
+     "rel": 4.4122881243755384e-07,
+     "worst_step": 256,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00018310546875,
+     "scale": 264.017578125,
+     "rel": 6.935351428127566e-07,
+     "worst_step": 228,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 1.2126712799072266,
+     "scale": 30.383216857910156,
+     "rel": 0.03991253742414415,
+     "worst_step": 467,
+     "worst_q": 8,
+     "n_steps_over_tol": 480
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 89.92822265625,
+     "scale": 639.5829467773438,
+     "rel": 0.14060447219452907,
+     "worst_step": 451,
+     "worst_q": 2,
+     "n_steps_over_tol": 480
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 9.1552734375e-05,
+     "scale": 240.15866088867188,
+     "rel": 3.812177084774813e-07,
+     "worst_step": 69,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moirai2-11m vs NaN-padded call",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 2.09,
+   "t_total_s": 21.57,
+   "verdict": "info (library given the NaN-padded window)",
+   "informational": true,
+   "t_model_s": 34.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0234375,
+   "max_abs_value": 71414.296875,
+   "max_rel_diff": 3.281905868375883e-07,
+   "worst_row_rel": 7.332679258343489e-07,
+   "worst": {
+    "row": 0,
+    "step": 237,
+    "q": 6,
+    "ours": 46046.91015625,
+    "ref": 46046.93359375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0234375,
+     "scale": 55590.8046875,
+     "rel": 4.2160749663100476e-07,
+     "worst_step": 237,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0234375,
+     "scale": 71414.296875,
+     "rel": 3.281905868375883e-07,
+     "worst_step": 259,
+     "worst_q": 1,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00341796875,
+     "scale": 4661.2822265625,
+     "rel": 7.332679258343489e-07,
+     "worst_step": 417,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.71661376953125e-05,
+     "scale": 38.905296325683594,
+     "rel": 4.4122881243755384e-07,
+     "worst_step": 256,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00018310546875,
+     "scale": 264.017578125,
+     "rel": 6.935351428127566e-07,
+     "worst_step": 228,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 5.7220458984375e-06,
+     "scale": 29.368518829345703,
+     "rel": 1.948360396275722e-07,
+     "worst_step": 256,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.000244140625,
+     "scale": 627.3260498046875,
+     "rel": 3.8917660931825016e-07,
+     "worst_step": 67,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 9.1552734375e-05,
+     "scale": 240.15866088867188,
+     "rel": 3.812177084774813e-07,
+     "worst_step": 69,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moirai2-11m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "library on rows with leading NaNs stripped (short-series semantics)",
+   "verdict": "PASS",
+   "t_model_s": 34.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 11.17364501953125,
+   "max_abs_value": 68745.109375,
+   "max_rel_diff": 0.0001625373080516864,
+   "worst_row_rel": 0.018752921356843297,
+   "worst": {
+    "row": 6,
+    "step": 44,
+    "q": 8,
+    "ours": 598.5018920898438,
+    "ref": 587.3282470703125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.015625,
+     "scale": 54231.2421875,
+     "rel": 2.881180546441821e-07,
+     "worst_step": 18,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.01171875,
+     "scale": 68745.109375,
+     "rel": 1.704666718337009e-07,
+     "worst_step": 8,
+     "worst_q": 1,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.001220703125,
+     "scale": 4327.466796875,
+     "rel": 2.8208260913324817e-07,
+     "worst_step": 8,
+     "worst_q": 5,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.52587890625e-05,
+     "scale": 34.021141052246094,
+     "rel": 4.485090326355355e-07,
+     "worst_step": 20,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 7.62939453125e-05,
+     "scale": 262.4579162597656,
+     "rel": 2.906902043563764e-07,
+     "worst_step": 12,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.4483051300048828,
+     "scale": 26.978839874267578,
+     "rel": 0.016616916520286563,
+     "worst_step": 5,
+     "worst_q": 0,
+     "n_steps_over_tol": 48
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 11.17364501953125,
+     "scale": 595.8348999023438,
+     "rel": 0.018752921356843297,
+     "worst_step": 44,
+     "worst_q": 8,
+     "n_steps_over_tol": 48
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 6.103515625e-05,
+     "scale": 240.41067504882812,
+     "rel": 2.5387872746334405e-07,
+     "worst_step": 24,
+     "worst_q": 4,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moiraix-dec vs NaN-padded call",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.06,
+   "t_total_s": 0.46,
+   "verdict": "info (library given the NaN-padded window)",
+   "informational": true,
+   "t_model_s": 2.7
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.015625,
+   "max_abs_value": 68745.109375,
+   "max_rel_diff": 2.2728889577826786e-07,
+   "worst_row_rel": 4.485090326355355e-07,
+   "worst": {
+    "row": 0,
+    "step": 18,
+    "q": 3,
+    "ours": 46943.2265625,
+    "ref": 46943.2421875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.015625,
+     "scale": 54231.2421875,
+     "rel": 2.881180546441821e-07,
+     "worst_step": 18,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.01171875,
+     "scale": 68745.109375,
+     "rel": 1.704666718337009e-07,
+     "worst_step": 8,
+     "worst_q": 1,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.001220703125,
+     "scale": 4327.466796875,
+     "rel": 2.8208260913324817e-07,
+     "worst_step": 8,
+     "worst_q": 5,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.52587890625e-05,
+     "scale": 34.021141052246094,
+     "rel": 4.485090326355355e-07,
+     "worst_step": 20,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 7.62939453125e-05,
+     "scale": 262.4579162597656,
+     "rel": 2.906902043563764e-07,
+     "worst_step": 12,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 3.814697265625e-06,
+     "scale": 26.875329971313477,
+     "rel": 1.419404810916472e-07,
+     "worst_step": 37,
+     "worst_q": 4,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.000152587890625,
+     "scale": 598.5018310546875,
+     "rel": 2.549497473651963e-07,
+     "worst_step": 4,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 6.103515625e-05,
+     "scale": 240.41067504882812,
+     "rel": 2.5387872746334405e-07,
+     "worst_step": 24,
+     "worst_q": 4,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moiraix-dec",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "library on rows with leading NaNs stripped (short-series semantics)",
+   "verdict": "PASS",
+   "t_model_s": 2.7
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 40.8226318359375,
+   "max_abs_value": 68773.09375,
+   "max_rel_diff": 0.0005935843454176075,
+   "worst_row_rel": 0.0685133278406959,
+   "worst": {
+    "row": 6,
+    "step": 444,
+    "q": 8,
+    "ours": 456.24176025390625,
+    "ref": 415.41912841796875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.01953125,
+     "scale": 54231.2421875,
+     "rel": 3.6014756830522766e-07,
+     "worst_step": 256,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.01953125,
+     "scale": 68773.09375,
+     "rel": 2.83995512416511e-07,
+     "worst_step": 354,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00341796875,
+     "scale": 4340.29638671875,
+     "rel": 7.874966236082263e-07,
+     "worst_step": 251,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.9073486328125e-05,
+     "scale": 37.56629943847656,
+     "rel": 5.077286454409014e-07,
+     "worst_step": 406,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00018310546875,
+     "scale": 268.69573974609375,
+     "rel": 6.814602603041902e-07,
+     "worst_step": 420,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.5618629455566406,
+     "scale": 27.098541259765625,
+     "rel": 0.020734066094947438,
+     "worst_step": 103,
+     "worst_q": 8,
+     "n_steps_over_tol": 480
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 40.8226318359375,
+     "scale": 595.8348999023438,
+     "rel": 0.0685133278406959,
+     "worst_step": 444,
+     "worst_q": 8,
+     "n_steps_over_tol": 480
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0001220703125,
+     "scale": 240.41067504882812,
+     "rel": 5.077574549266881e-07,
+     "worst_step": 401,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moiraix-dec vs NaN-padded call",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.1,
+   "t_total_s": 0.54,
+   "verdict": "info (library given the NaN-padded window)",
+   "informational": true,
+   "t_model_s": 2.7
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.01953125,
+   "max_abs_value": 68773.09375,
+   "max_rel_diff": 2.83995512416511e-07,
+   "worst_row_rel": 7.874966236082263e-07,
+   "worst": {
+    "row": 0,
+    "step": 256,
+    "q": 7,
+    "ours": 40366.7734375,
+    "ref": 40366.75390625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.01953125,
+     "scale": 54231.2421875,
+     "rel": 3.6014756830522766e-07,
+     "worst_step": 256,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.01953125,
+     "scale": 68773.09375,
+     "rel": 2.83995512416511e-07,
+     "worst_step": 354,
+     "worst_q": 2,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.00341796875,
+     "scale": 4340.29638671875,
+     "rel": 7.874966236082263e-07,
+     "worst_step": 251,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 1.9073486328125e-05,
+     "scale": 37.56629943847656,
+     "rel": 5.077286454409014e-07,
+     "worst_step": 406,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00018310546875,
+     "scale": 268.69573974609375,
+     "rel": 6.814602603041902e-07,
+     "worst_step": 420,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 7.62939453125e-06,
+     "scale": 27.101688385009766,
+     "rel": 2.8150993483748785e-07,
+     "worst_step": 209,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0003662109375,
+     "scale": 598.5018920898438,
+     "rel": 6.118793312770789e-07,
+     "worst_step": 275,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0001220703125,
+     "scale": 240.41067504882812,
+     "rel": 5.077574549266881e-07,
+     "worst_step": 401,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "moiraix-dec",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "library on rows with leading NaNs stripped (short-series semantics)",
+   "verdict": "PASS",
+   "t_model_s": 2.7
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68756.7890625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48458.25390625,
+    "ref": 48458.25390625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 56858.765625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68756.7890625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4209.2998046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 32.50572967529297,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 255.08657836914062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.627811431884766,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 607.618408203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 228.13868713378906,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos2-28m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.1,
+   "t_total_s": 0.15,
+   "verdict": "PASS",
+   "t_model_s": 0.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 73510.7734375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48665.5,
+    "ref": 48665.5
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 69353.125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 73510.7734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4776.4423828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 39.44991683959961,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 270.7685546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.396331787109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 672.4134521484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 234.64190673828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos2-28m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.07,
+   "t_total_s": 0.15,
+   "verdict": "PASS",
+   "t_model_s": 0.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68498.78125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48515.91796875,
+    "ref": 48515.91796875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 55691.78125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68498.78125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4475.1298828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 32.78327941894531,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 252.37600708007812,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.536449432373047,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 615.1368408203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 226.05905151367188,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos2-120m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.2,
+   "t_total_s": 0.37,
+   "verdict": "PASS",
+   "t_model_s": 1.0
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 73695.3359375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48427.5,
+    "ref": 48427.5
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 63754.87109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 73695.3359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4956.47021484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 38.88325500488281,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 264.31781005859375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 28.185407638549805,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 656.04541015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 228.79290771484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos2-120m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.26,
+   "t_total_s": 0.52,
+   "verdict": "PASS",
+   "t_model_s": 1.0
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70170.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49131.0,
+    "ref": 49131.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 58378.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70170.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4562.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.380653381347656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 270.8661193847656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.731658935546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 662.5410766601562,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 233.69976806640625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-25m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.13,
+   "t_total_s": 0.25,
+   "verdict": "PASS",
+   "t_model_s": 0.5
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 80501.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49234.0,
+    "ref": 49234.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 67755.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 80501.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 5467.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 46.122840881347656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 309.8873291015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 29.857269287109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 832.449951171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 267.71575927734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-25m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.08,
+   "t_total_s": 0.17,
+   "verdict": "PASS",
+   "t_model_s": 0.5
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70733.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48849.0,
+    "ref": 48849.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 57578.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70733.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4716.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.16031265258789,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 268.8265075683594,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.6497802734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 667.602294921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 232.031982421875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-46m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.25,
+   "t_total_s": 0.49,
+   "verdict": "PASS",
+   "t_model_s": 0.9
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 84546.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49034.0,
+    "ref": 49034.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 72305.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 84546.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 5906.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 43.03425598144531,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 300.9277648925781,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 30.762405395507812,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 788.190673828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 258.10101318359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-46m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.15,
+   "t_total_s": 0.3,
+   "verdict": "PASS",
+   "t_model_s": 0.9
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69812.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49165.0,
+    "ref": 49165.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 57144.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69812.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4636.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.15501403808594,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 267.6234436035156,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.72100830078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 657.84033203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 232.9433135986328,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-156m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.89,
+   "t_total_s": 1.79,
+   "verdict": "PASS",
+   "t_model_s": 2.9
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 81578.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49117.0,
+    "ref": 49117.0
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 62226.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 81578.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 5851.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 44.191192626953125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 299.54486083984375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 30.346057891845703,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 818.5340576171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 267.25408935546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "chronos3-156m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.5,
+   "t_total_s": 0.99,
+   "verdict": "PASS",
+   "t_model_s": 2.9
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69649.0625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48159.8515625,
+    "ref": 48159.8515625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 51844.8203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69649.0625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4163.3974609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 32.49810028076172,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 267.7808532714844,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.65062713623047,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 620.1691284179688,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 233.18211364746094,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timesfm25-200m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.3,
+   "t_total_s": 2.0,
+   "verdict": "PASS",
+   "t_model_s": 7.2
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.015625,
+   "max_abs_value": 72983.078125,
+   "max_rel_diff": 2.1409072351317738e-07,
+   "worst_row_rel": 2.693483128344902e-07,
+   "worst": {
+    "row": 0,
+    "step": 358,
+    "q": 6,
+    "ours": 51150.2578125,
+    "ref": 51150.2734375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.015625,
+     "scale": 59636.87109375,
+     "rel": 2.6200234374196594e-07,
+     "worst_step": 358,
+     "worst_q": 6,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0078125,
+     "scale": 72983.078125,
+     "rel": 1.0704536175658869e-07,
+     "worst_step": 136,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.001220703125,
+     "scale": 4532.0615234375,
+     "rel": 2.693483128344902e-07,
+     "worst_step": 299,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 7.62939453125e-06,
+     "scale": 36.79948043823242,
+     "rel": 2.073234306678831e-07,
+     "worst_step": 187,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 6.103515625e-05,
+     "scale": 273.711181640625,
+     "rel": 2.229910955195737e-07,
+     "worst_step": 379,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 5.7220458984375e-06,
+     "scale": 27.98176383972168,
+     "rel": 2.044919659537236e-07,
+     "worst_step": 389,
+     "worst_q": 3,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0001220703125,
+     "scale": 626.15283203125,
+     "rel": 1.949529032776262e-07,
+     "worst_step": 140,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 4.57763671875e-05,
+     "scale": 243.9537353515625,
+     "rel": 1.8764364120734422e-07,
+     "worst_step": 302,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timesfm25-200m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 1.8,
+   "t_total_s": 4.17,
+   "verdict": "PASS",
+   "t_model_s": 7.2
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68619.0,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49314.08984375,
+    "ref": 49314.08984375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 52166.0078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68619.0,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4333.453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 31.991029739379883,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 266.01190185546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.539033889770508,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 605.02880859375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 230.5047149658203,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timesfm3-331m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh TimesFM3Evaluator",
+   "t_adapter_s": 0.46,
+   "t_total_s": 3.34,
+   "verdict": "PASS",
+   "t_model_s": 7.7
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 73927.65625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49314.08984375,
+    "ref": 49314.08984375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 54302.65234375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 73927.65625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4643.7607421875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 37.82494354248047,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 273.71759033203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.911373138427734,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 635.3341064453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 241.32652282714844,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timesfm3-331m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh TimesFM3Evaluator",
+   "t_adapter_s": 0.85,
+   "t_total_s": 2.75,
+   "verdict": "PASS",
+   "t_model_s": 7.7
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69938.0078125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49294.234375,
+    "ref": 49294.234375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 55774.4921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69938.0078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4056.399658203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 34.20810317993164,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 300.48284912109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.71276092529297,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 630.0455322265625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 232.81358337402344,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-4m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.03,
+   "t_total_s": 0.11,
+   "verdict": "PASS",
+   "t_model_s": 0.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 81869.625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49294.234375,
+    "ref": 49294.234375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 63733.8359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 81869.625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4934.5126953125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.37242889404297,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 300.48309326171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 30.944393157958984,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 777.4028930664062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 236.92779541015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-4m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.04,
+   "t_total_s": 0.09,
+   "verdict": "PASS",
+   "t_model_s": 0.4
+  },
+  {
+   "compared_steps": 900,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 92880.046875,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49294.2265625,
+    "ref": 49294.2265625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 72945.46875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 92880.046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 5712.87451171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 37.160552978515625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 300.483154296875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 34.10319519042969,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 862.508544921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 241.823486328125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-4m",
+   "horizon": 900,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.09,
+   "t_total_s": 0.19,
+   "verdict": "PASS",
+   "t_model_s": 0.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69765.1328125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49326.2578125,
+    "ref": 49326.2578125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 57696.1171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69765.1328125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4129.66015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 31.462642669677734,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 265.6058654785156,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.555402755737305,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 598.529052734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 236.78341674804688,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-22m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.06,
+   "t_total_s": 0.22,
+   "verdict": "PASS",
+   "t_model_s": 0.5
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 76190.265625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49326.24609375,
+    "ref": 49326.24609375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 63770.2265625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 76190.265625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4635.16162109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 33.95168685913086,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 280.18743896484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 28.910234451293945,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 658.5899047851562,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 240.26153564453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-22m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.06,
+   "t_total_s": 0.13,
+   "verdict": "PASS",
+   "t_model_s": 0.5
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68861.9375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49144.16796875,
+    "ref": 49144.16796875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 55334.10546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68861.9375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4309.6240234375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 32.47871780395508,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 257.9601745605469,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.518796920776367,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 623.3388671875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 232.0908660888672,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-313m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.45,
+   "t_total_s": 2.63,
+   "verdict": "PASS",
+   "t_model_s": 5.6
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 75151.4921875,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49144.171875,
+    "ref": 49144.171875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 62822.015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 75151.4921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4815.2724609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 40.179443359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 270.6559753417969,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 28.712316513061523,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 679.2351684570312,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 237.96255493164062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "toto2-313m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh Toto2Model, gluonts predictor, decode_block_size=768",
+   "t_adapter_s": 0.6,
+   "t_total_s": 1.17,
+   "verdict": "PASS",
+   "t_model_s": 5.6
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69837.28125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 47484.65625,
+    "ref": 47484.65625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 56342.8046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69837.28125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4241.55712890625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 33.558292388916016,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 267.88494873046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.82964324951172,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 643.5654296875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 234.8258819580078,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "tirex2-83m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.3,
+   "t_total_s": 0.58,
+   "verdict": "PASS",
+   "t_model_s": 1.8
+  },
+  {
+   "compared_steps": 320,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 74628.6015625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 47484.65625,
+    "ref": 47484.65625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 62640.78515625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 74628.6015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4558.70654296875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 38.05762481689453,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 283.87054443359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.69978904724121,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 682.0823974609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 234.85704040527344,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "tirex2-83m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "library truncates H=480 to 320; compared first 320 steps only",
+   "t_adapter_s": 0.56,
+   "t_total_s": 0.83,
+   "verdict": "PASS (library truncates H=480 to 320; compared first 320 steps only)",
+   "t_model_s": 1.8
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70014.375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48637.9609375,
+    "ref": 48637.9609375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 61617.16796875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70014.375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4806.4921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 38.684043884277344,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 295.7081298828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.917510986328125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 658.2476196289062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 247.2650146484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-5m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.04,
+   "t_total_s": 0.07,
+   "verdict": "PASS",
+   "t_model_s": 0.3
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 90383.1796875,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48637.9609375,
+    "ref": 48637.9609375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 83362.0625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 90383.1796875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 6270.6123046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 50.23723602294922,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 352.346923828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 38.26747131347656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 872.0169677734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 322.8819580078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-5m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.07,
+   "t_total_s": 0.15,
+   "verdict": "PASS",
+   "t_model_s": 0.3
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70392.1328125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48741.640625,
+    "ref": 48741.640625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 64525.140625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70392.1328125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4720.19140625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 39.81235122680664,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 294.19183349609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.884010314941406,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 666.9810180664062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 243.71896362304688,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-28m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.12,
+   "t_total_s": 0.36,
+   "verdict": "PASS",
+   "t_model_s": 1.3
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 80513.203125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48741.640625,
+    "ref": 48741.640625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 73300.171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 80513.203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 6029.5126953125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 50.3922004699707,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 343.32122802734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 32.41249084472656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 762.657958984375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 282.36859130859375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-28m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.32,
+   "t_total_s": 0.67,
+   "verdict": "PASS",
+   "t_model_s": 1.3
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70141.8828125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49072.67578125,
+    "ref": 49072.67578125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 61016.5546875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70141.8828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4686.9970703125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 41.64628982543945,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 293.68963623046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.66338348388672,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 685.5927734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 237.16795349121094,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-123m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.31,
+   "t_total_s": 0.67,
+   "verdict": "PASS",
+   "t_model_s": 2.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 79589.0078125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49072.671875,
+    "ref": 49072.671875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 71499.3203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 79589.0078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 5475.58984375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 50.52768325805664,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 348.92462158203125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 29.948925018310547,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 864.2547607421875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 262.6575927734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-123m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.43,
+   "t_total_s": 0.87,
+   "verdict": "PASS",
+   "t_model_s": 2.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70012.109375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48965.73828125,
+    "ref": 48965.73828125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 61077.96875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70012.109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4848.513671875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 42.7109489440918,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 294.6207275390625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.78156089782715,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 694.0455322265625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 239.2796630859375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-209m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.45,
+   "t_total_s": 0.93,
+   "verdict": "PASS",
+   "t_model_s": 3.4
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 82618.609375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48965.7421875,
+    "ref": 48965.7421875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 74432.703125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 82618.609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 6064.0302734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 54.382904052734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 363.3912353515625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 30.147552490234375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 909.6039428710938,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 260.4706726074219,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "timestral-209m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "",
+   "t_adapter_s": 0.61,
+   "t_total_s": 1.24,
+   "verdict": "PASS",
+   "t_model_s": 3.4
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69210.4609375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49244.3984375,
+    "ref": 49244.3984375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 52895.71875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69210.4609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4521.427734375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 34.12092590332031,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 260.7721862792969,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.474245071411133,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 612.0006103515625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 223.82528686523438,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "flowstate-r1.1",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "notebook gift_wrapper, f='H'",
+   "t_adapter_s": 0.63,
+   "t_total_s": 1.27,
+   "verdict": "PASS",
+   "t_model_s": 3.9
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 70556.578125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 49244.3984375,
+    "ref": 49244.3984375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 55207.9609375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 70556.578125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4932.13671875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 38.3142204284668,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 272.998046875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.208948135375977,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 648.4703369140625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 228.31787109375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "flowstate-r1.1",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "notebook gift_wrapper, f='H'",
+   "t_adapter_s": 1.15,
+   "t_total_s": 2.23,
+   "verdict": "PASS",
+   "t_model_s": 3.9
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69146.8125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 47664.4609375,
+    "ref": 47664.4609375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53512.3671875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69146.8125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 3919.35693359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 31.732677459716797,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 259.931396484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.868999481201172,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 614.3726806640625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 232.4037322998047,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-10m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.39,
+   "t_total_s": 0.6,
+   "verdict": "PASS",
+   "t_model_s": 2.5
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.431640625,
+   "max_abs_value": 69146.8125,
+   "max_rel_diff": 6.242379213069294e-06,
+   "worst_row_rel": 1.168677448438345e-05,
+   "worst": {
+    "row": 0,
+    "step": 31,
+    "q": 0,
+    "ours": 28259.099609375,
+    "ref": 28258.66796875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.431640625,
+     "scale": 53512.1640625,
+     "rel": 8.066215085150762e-06,
+     "worst_step": 31,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.2421875,
+     "scale": 69146.8125,
+     "rel": 3.502511413667839e-06,
+     "worst_step": 10,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.032958984375,
+     "scale": 3919.35205078125,
+     "rel": 8.40929417617135e-06,
+     "worst_step": 7,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.00024509429931640625,
+     "scale": 31.732667922973633,
+     "rel": 7.723721809692663e-06,
+     "worst_step": 25,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0023193359375,
+     "scale": 259.93048095703125,
+     "rel": 8.9229086521923e-06,
+     "worst_step": 40,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 6.866455078125e-05,
+     "scale": 26.86902618408203,
+     "rel": 2.555528075741309e-06,
+     "worst_step": 31,
+     "worst_q": 7,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.00482177734375,
+     "scale": 614.3720092773438,
+     "rel": 7.848302446951684e-06,
+     "worst_step": 39,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.002716064453125,
+     "scale": 232.40496826171875,
+     "rel": 1.168677448438345e-05,
+     "worst_step": 23,
+     "worst_q": 1,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-10m vs default bias rate",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 0.26,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 2.5
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69366.296875,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 47664.4609375,
+    "ref": 47664.4609375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53512.3671875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69366.296875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4156.044921875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.10015869140625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 259.931396484375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.059627532958984,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 614.3726806640625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 235.99737548828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-10m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.42,
+   "t_total_s": 0.98,
+   "verdict": "PASS",
+   "t_model_s": 2.5
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 227.03125,
+   "max_abs_value": 69366.109375,
+   "max_rel_diff": 0.003272941960354829,
+   "worst_row_rel": 0.004242646687392273,
+   "worst": {
+    "row": 0,
+    "step": 365,
+    "q": 8,
+    "ours": 35366.0234375,
+    "ref": 35138.9921875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 227.03125,
+     "scale": 53511.703125,
+     "rel": 0.004242646687392273,
+     "worst_step": 365,
+     "worst_q": 8,
+     "n_steps_over_tol": 224
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 1.078125,
+     "scale": 69366.109375,
+     "rel": 1.554253236507111e-05,
+     "worst_step": 131,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.228515625,
+     "scale": 4156.05322265625,
+     "rel": 5.4983806211689766e-05,
+     "worst_step": 270,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0011806488037109375,
+     "scale": 35.100311279296875,
+     "rel": 3.363641975469649e-05,
+     "worst_step": 433,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0126953125,
+     "scale": 259.929443359375,
+     "rel": 4.8841379167836826e-05,
+     "worst_step": 396,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.05069732666015625,
+     "scale": 27.05963706970215,
+     "rel": 0.001873540525675435,
+     "worst_step": 350,
+     "worst_q": 0,
+     "n_steps_over_tol": 223
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 2.2706298828125,
+     "scale": 614.3698120117188,
+     "rel": 0.0036958682513671243,
+     "worst_step": 209,
+     "worst_q": 1,
+     "n_steps_over_tol": 312
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0106964111328125,
+     "scale": 235.99801635742188,
+     "rel": 4.532415694805101e-05,
+     "worst_step": 454,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-10m vs default bias rate",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 0.58,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 2.5
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68844.2890625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48023.9375,
+    "ref": 48023.9375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53156.6015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68844.2890625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 3823.63330078125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 31.01707649230957,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 266.7674865722656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.962871551513672,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 608.357421875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 227.3941192626953,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-23m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.14,
+   "t_total_s": 0.49,
+   "verdict": "PASS",
+   "t_model_s": 3.6
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.990966796875,
+   "max_abs_value": 68844.546875,
+   "max_rel_diff": 1.4394267111297622e-05,
+   "worst_row_rel": 0.004359191060758642,
+   "worst": {
+    "row": 7,
+    "step": 9,
+    "q": 4,
+    "ours": 168.47412109375,
+    "ref": 169.465087890625
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.1953125,
+     "scale": 53156.5625,
+     "rel": 3.6742876291144672e-06,
+     "worst_step": 2,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.296875,
+     "scale": 68844.546875,
+     "rel": 4.312251492322717e-06,
+     "worst_step": 44,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0322265625,
+     "scale": 3823.6630859375,
+     "rel": 8.428190919467103e-06,
+     "worst_step": 8,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0001926422119140625,
+     "scale": 31.017135620117188,
+     "rel": 6.210831789029482e-06,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00231170654296875,
+     "scale": 266.7686767578125,
+     "rel": 8.665584622093568e-06,
+     "worst_step": 26,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 5.14984130859375e-05,
+     "scale": 26.962913513183594,
+     "rel": 1.9099721200662236e-06,
+     "worst_step": 38,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0029296875,
+     "scale": 608.3578491210938,
+     "rel": 4.815730583952481e-06,
+     "worst_step": 8,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.990966796875,
+     "scale": 227.32814025878906,
+     "rel": 0.004359191060758642,
+     "worst_step": 9,
+     "worst_q": 4,
+     "n_steps_over_tol": 48
+    }
+   ],
+   "model": "kairos-23m vs default bias rate",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 0.55,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 3.6
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69962.359375,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48023.9375,
+    "ref": 48023.9375
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53156.6015625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69962.359375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4156.1923828125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 35.54441452026367,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 266.7674865722656,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.175865173339844,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 608.357421875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 237.78726196289062,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-23m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.55,
+   "t_total_s": 1.25,
+   "verdict": "PASS",
+   "t_model_s": 3.6
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 80.241943359375,
+   "max_abs_value": 69962.8203125,
+   "max_rel_diff": 0.0011469226512161985,
+   "worst_row_rel": 0.019405594405594407,
+   "worst": {
+    "row": 2,
+    "step": 447,
+    "q": 0,
+    "ours": 1018.122314453125,
+    "ref": 1098.3642578125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 1.046875,
+     "scale": 53156.390625,
+     "rel": 1.969424537089702e-05,
+     "worst_step": 477,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 29.69140625,
+     "scale": 69962.8203125,
+     "rel": 0.000424388355377594,
+     "worst_step": 407,
+     "worst_q": 0,
+     "n_steps_over_tol": 75
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 80.241943359375,
+     "scale": 4134.990234375,
+     "rel": 0.019405594405594407,
+     "worst_step": 447,
+     "worst_q": 0,
+     "n_steps_over_tol": 480
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.12619972229003906,
+     "scale": 35.5445556640625,
+     "rel": 0.003550465603868384,
+     "worst_step": 337,
+     "worst_q": 0,
+     "n_steps_over_tol": 221
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.00754547119140625,
+     "scale": 266.769287109375,
+     "rel": 2.828463228719661e-05,
+     "worst_step": 401,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.000659942626953125,
+     "scale": 27.176273345947266,
+     "rel": 2.4283779403901995e-05,
+     "worst_step": 418,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 1.7086181640625,
+     "scale": 608.3592529296875,
+     "rel": 0.002808567726773735,
+     "worst_step": 283,
+     "worst_q": 8,
+     "n_steps_over_tol": 206
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 1.4175262451171875,
+     "scale": 237.51661682128906,
+     "rel": 0.00596811399593046,
+     "worst_step": 463,
+     "worst_q": 0,
+     "n_steps_over_tol": 478
+    }
+   ],
+   "model": "kairos-23m vs default bias rate",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 0.97,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 3.6
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 68881.90625,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48654.9921875,
+    "ref": 48654.9921875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53382.7578125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 68881.90625,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 3990.37451171875,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 32.12767028808594,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 261.204833984375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 26.71617889404297,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 605.0439453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 231.7277374267578,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-50m",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.25,
+   "t_total_s": 0.85,
+   "verdict": "PASS",
+   "t_model_s": 5.9
+  },
+  {
+   "compared_steps": 48,
+   "max_abs_diff": 0.3671875,
+   "max_abs_value": 68881.875,
+   "max_rel_diff": 5.330683870031122e-06,
+   "worst_row_rel": 1.1858668043752058e-05,
+   "worst": {
+    "row": 1,
+    "step": 46,
+    "q": 0,
+    "ours": 58992.62109375,
+    "ref": 58992.98828125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.2890625,
+     "scale": 53382.78515625,
+     "rel": 5.41490106134256e-06,
+     "worst_step": 8,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.3671875,
+     "scale": 68881.875,
+     "rel": 5.330683870031122e-06,
+     "worst_step": 46,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.03582763671875,
+     "scale": 3990.37255859375,
+     "rel": 8.978519221617754e-06,
+     "worst_step": 3,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.00017547607421875,
+     "scale": 32.12773132324219,
+     "rel": 5.461825874141484e-06,
+     "worst_step": 0,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0030975341796875,
+     "scale": 261.2042236328125,
+     "rel": 1.1858668043752058e-05,
+     "worst_step": 42,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 2.6702880859375e-05,
+     "scale": 26.7161808013916,
+     "rel": 9.995021765230788e-07,
+     "worst_step": 19,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0052490234375,
+     "scale": 605.0457763671875,
+     "rel": 8.675415385950064e-06,
+     "worst_step": 10,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.002288818359375,
+     "scale": 231.7293701171875,
+     "rel": 9.877118115056046e-06,
+     "worst_step": 45,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-50m vs default bias rate",
+   "horizon": 48,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 0.85,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 5.9
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 0.0,
+   "max_abs_value": 69868.1953125,
+   "max_rel_diff": 0.0,
+   "worst_row_rel": 0.0,
+   "worst": {
+    "row": 0,
+    "step": 0,
+    "q": 0,
+    "ours": 48654.9921875,
+    "ref": 48654.9921875
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 0.0,
+     "scale": 53382.7578125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 0.0,
+     "scale": 69868.1953125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.0,
+     "scale": 4148.064453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0,
+     "scale": 36.16583251953125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 0.0,
+     "scale": 261.204833984375,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 27.000288009643555,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.0,
+     "scale": 605.0439453125,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.0,
+     "scale": 231.7277374267578,
+     "rel": 0.0,
+     "worst_step": 0,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-50m",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, update_bias_rate 0 (default [0.01])",
+   "t_adapter_s": 0.93,
+   "t_total_s": 2.13,
+   "verdict": "PASS",
+   "t_model_s": 5.9
+  },
+  {
+   "compared_steps": 480,
+   "max_abs_diff": 182.640625,
+   "max_abs_value": 69868.234375,
+   "max_rel_diff": 0.0026140724269590504,
+   "worst_row_rel": 0.014403452047611582,
+   "worst": {
+    "row": 0,
+    "step": 426,
+    "q": 0,
+    "ours": 38572.421875,
+    "ref": 38389.78125
+   },
+   "nan_mismatch": 0,
+   "rows": [
+    {
+     "row": 0,
+     "label": "m4_hourly[0]",
+     "max_abs_diff": 182.640625,
+     "scale": 53382.83984375,
+     "rel": 0.003421335873748638,
+     "worst_step": 426,
+     "worst_q": 0,
+     "n_steps_over_tol": 95
+    },
+    {
+     "row": 1,
+     "label": "m4_hourly[1]",
+     "max_abs_diff": 47.93359375,
+     "scale": 69868.234375,
+     "rel": 0.0006860570354866649,
+     "worst_step": 459,
+     "worst_q": 0,
+     "n_steps_over_tol": 90
+    },
+    {
+     "row": 2,
+     "label": "m4_hourly[4]",
+     "max_abs_diff": 0.269287109375,
+     "scale": 4148.05615234375,
+     "rel": 6.491886789498894e-05,
+     "worst_step": 447,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 3,
+     "label": "electricity[0]",
+     "max_abs_diff": 0.0021162033081054688,
+     "scale": 36.165245056152344,
+     "rel": 5.851483391913213e-05,
+     "worst_step": 472,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 4,
+     "label": "electricity[1]",
+     "max_abs_diff": 3.7622222900390625,
+     "scale": 261.20281982421875,
+     "rel": 0.014403452047611582,
+     "worst_step": 374,
+     "worst_q": 5,
+     "n_steps_over_tol": 352
+    },
+    {
+     "row": 5,
+     "label": "m4_hourly[5] +100 leading NaN",
+     "max_abs_diff": 0.024961471557617188,
+     "scale": 27.000286102294922,
+     "rel": 0.0009244891503388757,
+     "worst_step": 154,
+     "worst_q": 8,
+     "n_steps_over_tol": 175
+    },
+    {
+     "row": 6,
+     "label": "electricity[2] +100 leading NaN",
+     "max_abs_diff": 0.03179931640625,
+     "scale": 605.0501098632812,
+     "rel": 5.2556500507760355e-05,
+     "worst_step": 479,
+     "worst_q": 0,
+     "n_steps_over_tol": 0
+    },
+    {
+     "row": 7,
+     "label": "electricity[3] +7 interior NaN",
+     "max_abs_diff": 0.016326904296875,
+     "scale": 231.73318481445312,
+     "rel": 7.045561605666369e-05,
+     "worst_step": 405,
+     "worst_q": 8,
+     "n_steps_over_tol": 0
+    }
+   ],
+   "model": "kairos-50m vs default bias rate",
+   "horizon": 480,
+   "n_series": 8,
+   "note": "fresh load, library default update_bias_rate=[0.01], first call",
+   "informational": true,
+   "t_total_s": 1.56,
+   "verdict": "info (library default update_bias_rate, one call on a fresh load)",
+   "t_model_s": 5.9
+  }
+ ]
+}

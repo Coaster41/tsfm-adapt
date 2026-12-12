@@ -14,6 +14,11 @@ Per univariate series of length T, with horizon H and ``W_test`` GIFT-Eval test 
 Budget = number of training windows, drawn uniformly without replacement from the
 pool of all valid stride-1 windows of the dataset (seeded). If the budget exceeds the
 pool, the whole pool is used and ``Windows.budget_effective`` says so.
+
+Round-3 protocol (``nested_train_windows``): one seeded, randomly ordered draw of
+``MAX_BUDGET`` windows (or the whole pool) per dataset and ``data_seed``; budget b is its
+first b windows, so budgets are nested (64 ⊂ 512 ⊂ 4096 ⊂ 32768) and the subsample does
+not depend on the run seed. Datasets whose pool is below ``MIN_POOL`` are rejected.
 """
 
 from __future__ import annotations
@@ -111,6 +116,38 @@ def sample_train_windows(
     n = total if budget is None else min(budget, total)
     rng = np.random.default_rng(seed)
     flat = np.sort(rng.choice(total, size=n, replace=False))
+    offsets = np.concatenate([[0], np.cumsum(counts)])
+    sidx = np.searchsorted(offsets, flat, side="right") - 1
+    first_end = spec.prediction_length + spec.min_context
+    ends = first_end + (flat - offsets[sidx])
+    return Windows(series, sidx, ends, spec.context_length, spec.prediction_length, budget)
+
+
+MAX_BUDGET = 32768
+MIN_POOL = 4096
+
+
+class PoolTooSmall(ValueError):
+    pass
+
+
+def nested_train_windows(
+    series: list[np.ndarray], spec: SplitSpec, budget: int, data_seed: int = 0,
+    max_budget: int = MAX_BUDGET, min_pool: int = MIN_POOL,
+) -> Windows:
+    """First ``budget`` windows of a fixed random ordering of ``max_budget`` pool windows.
+
+    A uniformly random ordered sample without replacement: every prefix is itself a uniform
+    sample without replacement, and smaller budgets are subsets of larger ones."""
+    counts = train_pool_size(series, spec)
+    total = int(counts.sum())
+    if total < min_pool:
+        raise PoolTooSmall(f"training pool {total} < {min_pool}")
+    if budget > max_budget:
+        raise ValueError(f"budget {budget} > max_budget {max_budget}")
+    rng = np.random.default_rng(data_seed)
+    order = rng.choice(total, size=min(max_budget, total), replace=False, shuffle=True)
+    flat = np.sort(order[: min(budget, total)])
     offsets = np.concatenate([[0], np.cumsum(counts)])
     sidx = np.searchsorted(offsets, flat, side="right") - 1
     first_end = spec.prediction_length + spec.min_context

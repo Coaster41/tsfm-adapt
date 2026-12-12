@@ -21,6 +21,12 @@ METHODS = ("head", "lora", "full")
 class ParamCount:
     trainable: int
     total: int
+    head: int = 0  # trainable parameters that belong to the pretrained head
+    lora_modules: tuple[str, ...] = ()  # modules that received LoRA adapters
+
+    @property
+    def head_share(self) -> float:
+        return self.head / self.trainable if self.trainable else 0.0
 
 
 def apply_method(adapter: ForecastAdapter, method: str, lora_rank: int = 8) -> ParamCount:
@@ -50,4 +56,7 @@ def apply_method(adapter: ForecastAdapter, method: str, lora_rank: int = 8) -> P
         raise ValueError(f"unknown method {method!r}; expected one of {METHODS}")
     trainable = sum(p.numel() for p in module.parameters() if p.requires_grad)
     total = sum(p.numel() for n, p in module.named_parameters() if "lora_" not in n)
-    return ParamCount(trainable, total)
+    head = sum(p.numel() for n, p in module.named_parameters()
+               if p.requires_grad and any(n.startswith(pre) for pre in adapter.head_prefixes))
+    lora_modules = tuple(sorted({n.rsplit(".lora_", 1)[0] for n, _ in module.named_parameters() if ".lora_" in n}))
+    return ParamCount(trainable, total, head, lora_modules)

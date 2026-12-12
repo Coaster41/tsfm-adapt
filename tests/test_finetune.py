@@ -45,8 +45,22 @@ def test_loop_improves_val_and_restores_best(data):
                    patience=2, bf16=False, num_workers=0, eval_batch_size=32)
     r = finetune(a, train, val, cfg)
     assert r.steps == 20 and r.n_evals == 3
-    assert r.best_val_loss <= r.zs_val_loss
-    assert r.compute_s > 0 and r.params.trainable == 591_360
+    # deployed = best incl. step 0; ft_effect = best over steps > 0 (may be worse than ZS)
+    assert r.deployed_val_loss == min(r.zs_val_loss, r.best_val_loss)
+    assert r.best_step in (10, 20) and r.deployed_step in (0, r.best_step)
+    assert r.best_val_loss == min(h["val"] for h in r.history[1:])
+    assert r.compute_s > 0 and r.params.trainable == 591_360 and r.params.head_share == 1.0
+
+
+def test_patience_counts_from_post_zero_best(data):
+    """A run must not stop at eval_every * patience because step 0 is best."""
+    train, val = data
+    a = load_adapter("moirai2-11m")
+    cfg = FTConfig(method="head", lr=1e-9, max_steps=100, batch_size=8, eval_every=5,
+                   patience=2, bf16=False, num_workers=0, eval_batch_size=32)
+    r = finetune(a, train, val, cfg)
+    # evals at 5 (sets the post-0 best), then 2 without improvement at the earliest -> >= 15
+    assert r.steps >= 15 and r.best_step >= 5
 
 
 def test_micro_batches_match_full_batch(data):

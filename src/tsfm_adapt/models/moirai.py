@@ -61,14 +61,26 @@ class _MoiraiAdapter(ForecastAdapter):
         P = self.module.patch_size
         x = context[:, -self.max_context :]
         observed = ~torch.isnan(x)
+        # Leading NaNs are the window's left padding of a short history. GIFT-Eval hands the
+        # library the short series itself, which pads it with copies of the first value
+        # (observed) and marks whole pad patches as padding (sample 0). Reproduce that:
+        # fill the leading NaNs with the first observed value, mark them observed, and put
+        # patches that are entirely leading padding in sample 0 (all-NaN rows: unchanged).
+        idx = torch.arange(x.shape[1], device=x.device)
+        first = torch.where(observed.any(-1), observed.int().argmax(-1), 0)
+        leading = idx[None, :] < first[:, None]
+        first_val = x.gather(1, first[:, None])
+        x = torch.where(leading, first_val, x)
+        observed = observed | leading
         x = torch.where(observed, x, torch.zeros_like(x))
         pad = -x.shape[1] % P
         x = torch.cat([x[:, :1].expand(-1, pad), x], 1)
         observed = torch.cat([observed[:, :1].expand(-1, pad), observed], 1)
+        real = torch.cat([~leading[:, :1].expand(-1, pad) & (first[:, None] == 0), ~leading], 1)
         B, nc, nf = x.shape[0], x.shape[1] // P, math.ceil(horizon / P)
         x, observed = x.view(B, nc, P), observed.view(B, nc, P)
 
-        started = observed.any(-1).long().cummax(-1).values
+        started = (real.view(B, nc, P) & observed).any(-1).long().cummax(-1).values
         past_time = (started.cumsum(-1) - 1).clamp(min=0)
         future_time = past_time.max(-1, keepdim=True).values + 1 + torch.arange(nf, device=x.device)
         target = torch.cat([x, x.new_zeros(B, nf, P)], 1)
@@ -93,6 +105,19 @@ class _MoiraiAdapter(ForecastAdapter):
 
 
 class Moirai2Adapter(_MoiraiAdapter):
+    """Teacher forcing (``forward_train``): Moirai-2 is a causal decoder, so the whole
+    horizon is trained in one forward over context + ground-truth target patches. The
+    target tokens carry the true values (``observed`` = not NaN) but keep
+    ``prediction_mask``, so the scaler sees the context only (as in the first inference
+    pass). The prediction tokens of positions ``nc-1+4k`` (the anchors the inference rollout
+    reads) give patches ``4k..4k+3``; block 0 is therefore exactly the ZS single pass.
+    Versus the inference rollout for blocks k >= 1: the context there holds the 9 fed-back
+    quantile tracks (forecast = quantile of 81 values) and they also enter the scaler; here
+    one true track, context-only scaler. Pretraining (decoder-only, every position predicts
+    its next ``num_predict_token`` patches under a quantile loss) is the same loss at all
+    positions; we keep the anchors the inference path uses.
+    """
+
     name = "moirai2-11m"
     hf_id = "Salesforce/moirai-2.0-R-small"
     head_definition = (
@@ -100,8 +125,34 @@ class Moirai2Adapter(_MoiraiAdapter):
         "states to 4 predict tokens x 9 quantiles x 16 steps"
     )
 
+    teacher_forcing = (
+        "causal single forward over context + true target; anchors nc-1+4k predict patches "
+        "4k..4k+3; scaler = context only"
+    )
+    single_pass_horizon = 64
+
     def _load(self) -> nn.Module:
         return Moirai2Module.from_pretrained(self.hf_id).float()
+
+    def forward_train(self, context: torch.Tensor, target: torch.Tensor, horizon: int) -> torch.Tensor:
+        m = self.module
+        K, P = m.num_predict_token, m.patch_size
+        target_tok, observed, sample_id, time_id, variate_id, prediction_mask, nc, nf = self._pack(context, horizon)
+        if nf <= K:
+            return self.forward(context, horizon)
+        B = context.shape[0]
+        y = torch.nn.functional.pad(target[:, :horizon].to(target_tok.dtype), (0, nf * P - horizon), value=math.nan)
+        y_obs = ~torch.isnan(y)
+        y = torch.where(y_obs, y, torch.zeros_like(y))
+        target_tok = torch.cat([target_tok[:, :nc], y.view(B, nf, P)], 1)
+        observed = torch.cat([observed[:, :nc], y_obs.view(B, nf, P)], 1)
+        out = m(target_tok, observed, sample_id, time_id, variate_id, prediction_mask, training_mode=False)
+        chunks, done = [], 0
+        while done < nf:
+            step = min(K, nf - done)
+            chunks.append(self._quantile_steps(out, nc - 1 + done, step))
+            done += step
+        return self._to_output(torch.cat(chunks, 1), horizon)
 
     def forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         m = self.module

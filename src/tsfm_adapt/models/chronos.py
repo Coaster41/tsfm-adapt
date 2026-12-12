@@ -42,6 +42,9 @@ UPSAMPLING_MAX_HISTORY = 1024
 
 class _ChronosAdapter(ForecastAdapter):
     quantile_levels = DECILES
+    # Group attention with one series per group: each query sees a single key, so the
+    # softmax is identically 1 and q/k get exactly zero gradient (full FT only).
+    structural_zero_grad = (r"encoder\.block\.\d+\.layer\.1\.self_attention\.[qk]\.",)
     patch_size = 16
     head_definition = (
         "output_patch_embedding: residual MLP (hidden_layer, output_layer, residual_layer) "

@@ -2,11 +2,25 @@
 
 Loss: pinball loss averaged over the model's own quantile levels and the horizon,
 divided per window by the mean |context| (so series of different scale weigh the same;
-the model still sees raw values and applies its own scaler).
+the model still sees raw values and applies its own scaler). Training computes it on
+``adapter.forward_train`` (teacher-forced where the model rolls out over the horizon);
+validation and test always use the library ZS path ``adapter.forward``.
 
-Early stopping: validation loss (same loss, all ``val`` windows up to
-``max_val_windows``) at step 0 and every ``eval_every`` steps; stop after ``patience``
-evaluations without improvement, or at ``max_steps``; the best weights are restored.
+Two checkpoints per run (round-3 protocol):
+
+* ``deployed``: best validation loss over all evaluations *including* step 0 (the ZS
+  weights). Because step 0 is the only pre-training checkpoint, ``deployed`` is either the
+  ZS model (``deployed_step == 0``) or the ``ft_effect`` checkpoint.
+* ``ft_effect``: best validation loss over steps > 0. Early-stopping patience counts
+  evaluations since the last improvement of this post-step-0 best, so a run never stops
+  early just because step 0 is best; the minimum run is ``eval_every * (patience + 1)``.
+
+At the end the ``ft_effect`` weights are loaded into the module (ZS weights if no post-0
+evaluation exists, e.g. immediate divergence).
+
+Divergence: a non-finite training loss or gradient norm, a non-finite validation loss, or
+the training-loss EMA exceeding ``diverge_factor`` x its initial value stops the run with
+``diverged = True`` and a reason; selection code must treat such runs as invalid.
 
 Timing: data wait, compute (H2D + forward + backward + optimizer step, synchronized)
 and validation time are accumulated separately.
@@ -18,6 +32,8 @@ each OOM and the final size is recorded. Evaluation batches shrink the same way.
 
 from __future__ import annotations
 
+import math
+import re
 import time
 from dataclasses import asdict, dataclass, field
 
@@ -42,20 +58,29 @@ class FTConfig:
     grad_clip: float = 1.0
     lora_rank: int = 8
     bf16: bool = True
-    num_workers: int = 2
+    num_workers: int = 0
     max_val_windows: int = 512
     eval_batch_size: int = 128
     seed: int = 0
+    diverge_factor: float = 5.0
+    ema_beta: float = 0.9
+    track_tf_val: bool = False  # also compute the teacher-forced val loss at each eval (gate C3)
+    dead_param_steps: int = 5  # steps over which trainable params with all-zero grads are found
+    early_stopping: bool = True
 
 
 @dataclass
 class FTResult:
     params: ParamCount
     steps: int
-    best_step: int
+    best_step: int  # ft_effect checkpoint (best val over steps > 0); 0 if none
+    deployed_step: int  # 0 (ZS weights) or best_step
     early_stopped: bool
-    best_val_loss: float
+    diverged: bool
+    diverge_reason: str
     zs_val_loss: float
+    best_val_loss: float  # ft_effect val loss
+    deployed_val_loss: float
     wall_s: float
     compute_s: float
     data_s: float
@@ -64,19 +89,35 @@ class FTResult:
     peak_mem_mb: float
     train_micro_batch: int
     eval_micro_batch: int
-    history: list[tuple[int, float]] = field(default_factory=list)
+    final_train_ema: float
+    dead_params: list[str] = field(default_factory=list)
+    dead_param_count: int = 0
+    history: list[dict] = field(default_factory=list)
 
     def as_row(self) -> dict:
         row = asdict(self)
-        row.pop("history")
+        for k in ("history", "params", "dead_params"):
+            row.pop(k)
         row["trainable_params"] = self.params.trainable
         row["total_params"] = self.params.total
-        row.pop("params")
+        row["head_params"] = self.params.head
+        row["head_share"] = self.params.head_share
+        row["n_lora_modules"] = len(self.params.lora_modules)
+        row["lora_modules"] = _collapse(self.params.lora_modules)
+        row["dead_params"] = _collapse(self.dead_params)
+        row["val_history"] = ";".join(
+            f"{h['step']}:{h['val']:.5f}" + (f"/{h['tf_val']:.5f}" if "tf_val" in h else "") for h in self.history)
+        row["train_ema_history"] = ";".join(f"{h['step']}:{h['train_ema']:.5f}" for h in self.history)
         return row
 
 
+def _collapse(names) -> str:
+    """Module/param names with layer indices folded (``layers.3.x`` -> ``layers.*.x``)."""
+    return ";".join(sorted({re.sub(r"\.\d+\.", ".*.", n) for n in names}))
+
+
 def scaled_pinball(
-    q: torch.Tensor, y: torch.Tensor, ctx: torch.Tensor, levels: torch.Tensor
+    q: torch.Tensor, y: torch.Tensor, ctx: torch.Tensor, levels: torch.Tensor, reduce: bool = True
 ) -> torch.Tensor:
     """Mean pinball loss over levels/horizon, per window scaled by mean |context|."""
     q = q.float()
@@ -85,7 +126,8 @@ def scaled_pinball(
     mask = ~torch.isnan(y)
     loss = torch.where(mask, loss, 0.0).sum(1) / mask.sum(1).clamp(min=1)
     scale = torch.nanmean(ctx.abs(), dim=1).nan_to_num(1.0).clamp(min=1e-6)
-    return (loss / scale).mean()
+    per_window = loss / scale
+    return per_window.mean() if reduce else per_window
 
 
 def _loader(windows: Windows, batch_size: int, shuffle: bool, workers: int, seed: int):
@@ -127,9 +169,12 @@ class Chunker:
                 torch.cuda.empty_cache()
 
 
-def _predict(adapter: ForecastAdapter, ctx: torch.Tensor, horizon: int, bf16: bool) -> torch.Tensor:
+def _predict(adapter: ForecastAdapter, ctx: torch.Tensor, horizon: int, bf16: bool,
+             target: torch.Tensor | None = None) -> torch.Tensor:
     with torch.autocast(adapter.device.type, torch.bfloat16, enabled=bf16):
-        return adapter.forward(ctx, horizon).float()
+        if target is None:
+            return adapter.forward(ctx, horizon).float()
+        return adapter.forward_train(ctx, target, horizon).float()
 
 
 @torch.no_grad()
@@ -137,7 +182,7 @@ def forecast(
     adapter: ForecastAdapter, windows: Windows, batch_size: int, bf16: bool,
     chunker: Chunker | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Quantile forecasts for all windows: (y[N, H], q[N, H, Q])."""
+    """Quantile forecasts (library ZS path) for all windows: (y[N, H], q[N, H, Q])."""
     adapter.module.eval()
     chunker = chunker or Chunker(batch_size)
     h = windows.prediction_length
@@ -151,14 +196,17 @@ def forecast(
 
 @torch.no_grad()
 def val_loss(
-    adapter: ForecastAdapter, loader: DataLoader, horizon: int, bf16: bool, chunker: Chunker
+    adapter: ForecastAdapter, loader: DataLoader, horizon: int, bf16: bool, chunker: Chunker,
+    teacher_forced: bool = False,
 ) -> float:
+    """Mean scaled pinball over ``loader`` (eval mode); ZS path unless ``teacher_forced``."""
     adapter.module.eval()
     levels = torch.tensor(adapter.quantile_levels, device=adapter.device)
     total, n = 0.0, 0
 
     def chunk_loss(c: torch.Tensor, y: torch.Tensor) -> float:
-        return scaled_pinball(_predict(adapter, c, horizon, bf16), y, c, levels).item() * len(y)
+        q = _predict(adapter, c, horizon, bf16, y if teacher_forced else None)
+        return scaled_pinball(q, y, c, levels).item() * len(y)
 
     for ctx, y in loader:
         total += sum(chunker.run(chunk_loss, ctx.to(adapter.device), y.to(adapter.device)))
@@ -166,25 +214,40 @@ def val_loss(
     return total / n
 
 
-def _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, chunker: Chunker) -> None:
+def _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, chunker: Chunker) -> tuple[float, float]:
+    """One optimizer step on ``forward_train``; returns (loss, pre-clip grad norm)."""
+    losses = []
+
     def micro(c: torch.Tensor, t: torch.Tensor) -> None:
         with torch.autocast(adapter.device.type, torch.bfloat16, enabled=cfg.bf16):
-            q = adapter.forward(c, horizon)
-        (scaled_pinball(q, t, c, levels) * (len(t) / len(y))).backward()
+            q = adapter.forward_train(c, t, horizon)
+        loss = scaled_pinball(q, t, c, levels) * (len(t) / len(y))
+        loss.backward()
+        losses.append(loss.detach())
+
+    def reset() -> None:
+        opt.zero_grad(set_to_none=True)
+        losses.clear()
 
     opt.zero_grad(set_to_none=True)
-    chunker.run(micro, ctx, y, on_oom=lambda: opt.zero_grad(set_to_none=True))
-    torch.nn.utils.clip_grad_norm_(trainable, cfg.grad_clip)
-    opt.step()
+    chunker.run(micro, ctx, y, on_oom=reset)
+    norm = torch.nn.utils.clip_grad_norm_(trainable, cfg.grad_clip)
+    loss = torch.stack(losses).sum()
+    if torch.isfinite(loss) and torch.isfinite(norm):
+        opt.step()
+    return float(loss), float(norm)
 
 
 def finetune(
     adapter: ForecastAdapter, train: Windows, val: Windows, cfg: FTConfig
 ) -> FTResult:
+    """Fine-tune in place; on return the module holds the ``ft_effect`` weights."""
     torch.manual_seed(cfg.seed)
+    torch.cuda.manual_seed_all(cfg.seed)
     device = adapter.device
-    params = apply_method(adapter, cfg.method, cfg.lora_rank)
-    trainable = [p for p in adapter.module.parameters() if p.requires_grad]
+    params = apply_method(adapter, cfg.method, cfg.lora_rank)  # LoRA init uses the seeded RNG
+    named_trainable = [(n, p) for n, p in adapter.module.named_parameters() if p.requires_grad]
+    trainable = [p for _, p in named_trainable]
     opt = torch.optim.AdamW(trainable, lr=cfg.lr, weight_decay=cfg.weight_decay)
     levels = torch.tensor(adapter.quantile_levels, device=device)
     horizon = train.prediction_length
@@ -195,24 +258,34 @@ def finetune(
 
     t_start = time.perf_counter()
     compute_s = data_s = val_s = 0.0
-
     train_chunks, eval_chunks = Chunker(cfg.batch_size), Chunker(cfg.eval_batch_size)
 
-    def run_val() -> float:
+    def run_val(step: int, ema: float) -> dict:
         nonlocal val_s
         t0 = time.perf_counter()
-        v = val_loss(adapter, val_loader, horizon, cfg.bf16, eval_chunks)
+        rec = {"step": step, "val": val_loss(adapter, val_loader, horizon, cfg.bf16, eval_chunks),
+               "train_ema": ema}
+        if cfg.track_tf_val:
+            rec["tf_val"] = val_loss(adapter, val_loader, horizon, cfg.bf16, eval_chunks, teacher_forced=True)
         _sync(device)
         val_s += time.perf_counter() - t0
-        return v
+        return rec
 
-    zs = best = run_val()
-    history = [(0, zs)]
-    best_state = {n: p.detach().clone() for n, p in adapter.module.named_parameters() if p.requires_grad}
-    best_step, bad, step, stopped = 0, 0, 0, False
+    def snapshot() -> dict[str, torch.Tensor]:
+        return {n: p.detach().clone() for n, p in named_trainable}
+
+    zs_state = snapshot()
+    history = [run_val(0, math.nan)]
+    zs = history[0]["val"]
+    best, best_step, best_state = math.inf, 0, None
+    bad, step, stopped, diverged, reason = 0, 0, False, not math.isfinite(zs), ""
+    if diverged:
+        reason = "non-finite ZS val loss"
+    ema = ema0 = math.nan
+    ever_grad = {n: False for n, _ in named_trainable}
     batches = iter(train_loader)
     adapter.module.train()
-    while step < cfg.max_steps:
+    while step < cfg.max_steps and not diverged:
         t0 = time.perf_counter()
         try:
             ctx, y = next(batches)
@@ -221,34 +294,55 @@ def finetune(
             ctx, y = next(batches)
         t1 = time.perf_counter()
         ctx, y = ctx.to(device, non_blocking=True), y.to(device, non_blocking=True)
-        _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, train_chunks)
+        loss, norm = _train_step(adapter, opt, trainable, ctx, y, levels, horizon, cfg, train_chunks)
+        if step < cfg.dead_param_steps:
+            for n, p in named_trainable:
+                if not ever_grad[n] and p.grad is not None and bool(p.grad.abs().sum() > 0):
+                    ever_grad[n] = True
         _sync(device)
         t2 = time.perf_counter()
         data_s += t1 - t0
         compute_s += t2 - t1
         step += 1
-        if step % cfg.eval_every == 0 or step == cfg.max_steps:
-            v = run_val()
-            history.append((step, v))
+        if not (math.isfinite(loss) and math.isfinite(norm)):
+            diverged, reason = True, f"non-finite train loss/grad at step {step}"
+            break
+        ema = loss if math.isnan(ema) else cfg.ema_beta * ema + (1 - cfg.ema_beta) * loss
+        if step == min(10, cfg.max_steps):
+            ema0 = ema
+        if not math.isnan(ema0) and ema > cfg.diverge_factor * ema0:
+            diverged, reason = True, f"train EMA {ema:.3g} > {cfg.diverge_factor} x initial {ema0:.3g} at step {step}"
+        if step % cfg.eval_every == 0 or step == cfg.max_steps or diverged:
+            rec = run_val(step, ema)
+            history.append(rec)
             adapter.module.train()
+            v = rec["val"]
+            if not math.isfinite(v):
+                diverged, reason = True, f"non-finite val loss at step {step}"
+                break
             if v < best:
                 best, best_step, bad = v, step, 0
-                best_state = {n: p.detach().clone() for n, p in adapter.module.named_parameters() if p.requires_grad}
+                best_state = snapshot()
             else:
                 bad += 1
-                if bad >= cfg.patience:
+                if cfg.early_stopping and bad >= cfg.patience:
                     stopped = True
                     break
     with torch.no_grad():
         named = dict(adapter.module.named_parameters())
-        for n, p in best_state.items():
+        for n, p in (best_state or zs_state).items():
             named[n].copy_(p)
     _sync(device)
     peak = torch.cuda.max_memory_allocated(device) / 2**20 if device.type == "cuda" else 0.0
+    dead = [n for n, ok in ever_grad.items() if not ok] if step else []
+    deployed_step = best_step if best < zs else 0
     return FTResult(
-        params=params, steps=step, best_step=best_step, early_stopped=stopped,
-        best_val_loss=best, zs_val_loss=zs, wall_s=time.perf_counter() - t_start,
-        compute_s=compute_s, data_s=data_s, val_s=val_s, n_evals=len(history),
-        peak_mem_mb=peak, train_micro_batch=train_chunks.size,
-        eval_micro_batch=eval_chunks.size, history=history,
+        params=params, steps=step, best_step=best_step, deployed_step=deployed_step,
+        early_stopped=stopped, diverged=diverged, diverge_reason=reason,
+        zs_val_loss=zs, best_val_loss=best, deployed_val_loss=min(best, zs),
+        wall_s=time.perf_counter() - t_start, compute_s=compute_s, data_s=data_s, val_s=val_s,
+        n_evals=len(history), peak_mem_mb=peak, train_micro_batch=train_chunks.size,
+        eval_micro_batch=eval_chunks.size, final_train_ema=ema,
+        dead_params=dead, dead_param_count=sum(p.numel() for n, p in named_trainable if n in set(dead)),
+        history=history,
     )

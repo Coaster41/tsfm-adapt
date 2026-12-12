@@ -1,5 +1,10 @@
 """Phase B: real FT to early stop for one (model, method, dataset, budget).
 
+Round 3: the loop's two-checkpoint protocol (ft_effect is what the module holds at the
+end; ``ft_*`` metrics are the ft_effect checkpoint, ``deployed`` = ZS when
+``deployed_step == 0``), nested budget draws (data seed 0), training through
+``forward_train`` (teacher forcing where the model rolls out).
+
 Returns one row: FT timings (wall, compute, data, validation), steps to early stop,
 and ZS→FT test MASE/WQL/PCE on a capped subsample of test windows (a sanity check, not
 a result).
@@ -15,7 +20,7 @@ from dataclasses import asdict
 import numpy as np
 
 from tsfm_adapt.data.gift import GiftDataset
-from tsfm_adapt.data.windows import SplitSpec, eval_windows, sample_train_windows
+from tsfm_adapt.data.windows import SplitSpec, eval_windows, nested_train_windows
 from tsfm_adapt.finetune.loop import FTConfig, finetune, forecast
 from tsfm_adapt.metrics import evaluate
 from tsfm_adapt.models.base import ForecastAdapter
@@ -43,13 +48,14 @@ def run(
     t_load = time.perf_counter()
     ds = GiftDataset(dataset, term)
     spec = SplitSpec.for_dataset(ds, context_length)
-    train = sample_train_windows(ds.series, spec, budget, seed=cfg.seed)
+    train = nested_train_windows(ds.series, spec, budget, data_seed=0, min_pool=0)
     val = eval_windows(ds.series, spec, "val", cfg.max_val_windows, seed=cfg.seed)
     test = eval_windows(ds.series, spec, "test", max_test_windows, seed=cfg.seed)
     data_prep_s = time.perf_counter() - t_load
 
     t_model = time.perf_counter()
     adapter = make_adapter()
+    adapter.set_task(**ds.task_kwargs())
     model_load_s = time.perf_counter() - t_model
 
     with SharingMonitor(adapter.device) as mon:
@@ -68,7 +74,6 @@ def run(
         **res.as_row(),
         **{f"zs_{k}": v for k, v in zs.items()},
         **{f"ft_{k}": v for k, v in ft.items()},
-        "val_history": ";".join(f"{s}:{v:.5f}" for s, v in res.history),
         **mon.fields(),
     }
     return row

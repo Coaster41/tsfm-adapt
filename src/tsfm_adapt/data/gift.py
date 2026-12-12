@@ -25,6 +25,14 @@ GIFT_ROOT = Path(
     )
 )
 
+DATASET_PROPERTIES = Path("/srv/disk00/ctadler/gift-eval/notebooks/dataset_properties.json")
+# gift-eval notebooks' ``pretty_names`` (dataset key -> dataset_properties key)
+PRETTY_NAMES = {
+    "saugeenday": "saugeen",
+    "temperature_rain_with_missing": "temperature_rain",
+    "kdd_cup_2018_with_missing": "kdd_cup_2018",
+    "car_parts_with_missing": "car_parts",
+}
 TEST_SPLIT = 0.1
 MAX_WINDOW = 20
 M4_PRED_LENGTH_MAP = {"A": 6, "Q": 8, "M": 18, "W": 13, "D": 14, "H": 48}
@@ -74,6 +82,19 @@ class GiftDataset:
     @cached_property
     def seasonality(self) -> int:
         return get_seasonality(self.freq)
+
+    @cached_property
+    def domain(self) -> str | None:
+        """GIFT-Eval domain (dataset_properties.json), used by FlowState's scale factor."""
+        import json
+
+        key = self.name.split("/")[0].lower()
+        props = json.loads(DATASET_PROPERTIES.read_text()) if DATASET_PROPERTIES.exists() else {}
+        return props.get(PRETTY_NAMES.get(key, key), {}).get("domain")
+
+    def task_kwargs(self) -> dict:
+        """Arguments for ``ForecastAdapter.set_task``."""
+        return {"freq": self.freq, "domain": self.domain, "no_daily": "l2c" in self.name}
 
     @cached_property
     def test_windows(self) -> int:

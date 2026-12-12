@@ -105,7 +105,27 @@ class TimesFM25Adapter(TimesFMAdapter):
     def lora_targets(self) -> str:
         return r"stacked_xf\.\d+\.(attn\.(qkv_proj|out)|ff0|ff1)"
 
+    teacher_forcing = (
+        "causal single forward over context + true target patches (global z-norm from the "
+        "context, running RevIN over all patches); block k's median read at anchor nc-1+4k; "
+        "quantile spread from anchor nc-1 as in inference"
+    )
+    single_pass_horizon = 128
+
     def forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
+        return self._forward(context, horizon, None)
+
+    def forward_train(self, context: torch.Tensor, target: torch.Tensor, horizon: int) -> torch.Tensor:
+        """Teacher forcing. The inference decode re-runs the causal stack on the context
+        extended by each 128-step block's median; with the truth in place of the median all
+        blocks come out of one forward over context + target (the output at patch
+        nc-1+4k is what the k-th decode step reads). Both flip branches get their truth
+        (normalized with the context's global mean/std; the flip branch negated). Pretraining
+        (decoder-only, each patch position predicts the next 128 steps) is the same loss at
+        all positions; we keep the anchors and the spread-head combination of inference."""
+        return self._forward(context, horizon, target)
+
+    def _forward(self, context: torch.Tensor, horizon: int, target: torch.Tensor | None) -> torch.Tensor:
         mod = self.module
         if horizon > mod.os:
             raise ValueError(f"continuous quantile head supports horizon <= {mod.os}")
@@ -120,7 +140,13 @@ class TimesFM25Adapter(TimesFMAdapter):
         mu, sigma = x.mean(-1, keepdim=True), x.std(-1, keepdim=True)
         x = revin(x, mu, sigma)
 
-        full, spread = self._decode(torch.cat([x, -x]), torch.cat([masked, masked]), out_len)
+        feedback = None
+        if target is not None and out_len > mod.o:
+            y = target[:, : out_len - mod.o].to(x.dtype)
+            y_masked = torch.isnan(y)
+            y = revin(torch.where(y_masked, 0.0, y), mu, sigma)
+            feedback = (torch.cat([y, -y]), torch.cat([y_masked, y_masked]))
+        full, spread = self._decode(torch.cat([x, -x]), torch.cat([masked, masked]), out_len, feedback)
 
         def flip(t: torch.Tensor) -> torch.Tensor:
             return torch.cat([t[..., :1], t[..., 1:].flip(-1)], dim=-1)
@@ -137,9 +163,15 @@ class TimesFM25Adapter(TimesFMAdapter):
         return torch.where(is_positive[:, None, None], q.clamp_min(0), q)
 
     def _decode(
-        self, x: torch.Tensor, mask: torch.Tensor, out_len: int
+        self, x: torch.Tensor, mask: torch.Tensor, out_len: int, feedback=None
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Prefill + autoregressive decode; returns [B, out_len, 10] and the [B, 1024, 10] spread."""
+        """Prefill + autoregressive decode; returns [B, out_len, 10] and the [B, 1024, 10] spread.
+
+        With ``feedback = (values, masks)`` (normalized ground truth for the first
+        ``out_len - 128`` steps) the decode is teacher-forced: one causal forward over context +
+        feedback, block k read at the k-th anchor."""
+        if feedback is not None:
+            return self._decode_teacher_forced(x, mask, out_len, *feedback)
         mod = self.module
         b = x.shape[0]
         values, masks = x.view(b, -1, mod.p), mask.view(b, -1, mod.p)
@@ -170,8 +202,31 @@ class TimesFM25Adapter(TimesFMAdapter):
             values, masks = torch.cat([values, new_values], 1), torch.cat([masks, new_masks], 1)
 
 
+    def _decode_teacher_forced(self, x, mask, out_len, y, y_mask):
+        mod = self.module
+        b = x.shape[0]
+        n_ctx = x.shape[1] // mod.p
+        values = torch.cat([x, y], 1).view(b, -1, mod.p)
+        masks = torch.cat([mask, y_mask], 1).view(b, -1, mod.p)
+        n = mu = sigma = torch.zeros(b, device=x.device)
+        mus, sigmas = [], []
+        for i in range(values.shape[1]):
+            (n, mu, sigma), _ = update_running_stats(n, mu, sigma, values[:, i], masks[:, i])
+            mus.append(mu)
+            sigmas.append(sigma)
+        mus, sigmas = torch.stack(mus, 1), torch.stack(sigmas, 1)
+        normed = revin(values, mus, sigmas)
+        (_, _, out, quantile_spread), _ = mod(torch.where(masks, 0.0, normed), masks)
+        anchors = n_ctx - 1 + mod.m * torch.arange(math.ceil(out_len / mod.o), device=x.device)
+        outputs = revin(out[:, anchors], mus[:, anchors], sigmas[:, anchors], reverse=True)
+        spread = revin(quantile_spread[:, n_ctx - 1], mus[:, n_ctx - 1], sigmas[:, n_ctx - 1], reverse=True)
+        return outputs.reshape(b, -1, mod.q), spread.view(b, mod.os, mod.q)
+
+
 class TimesFM3Adapter(TimesFMAdapter):
     name = "timesfm3-331m"
+    # Variate attention over a single variate: softmax over one key, zero grad for q/k.
+    structural_zero_grad = (r"\.var_attn\.(query|key)_proj\.",)
     hf_id = "google/timesfm-3.0-pytorch"
     head_definition = "output_head: Linear(1280 -> 64 steps x 9 quantiles)"
 

@@ -84,7 +84,10 @@ def run_arima(task: dict, cfg: dict, device: torch.device) -> list[dict]:
                                 cfg["arima_windows"], cfg["arima_processes"])]
 
 
+from tsfm_adapt.protocol.phases import PHASES as R3_PHASES  # noqa: E402
+
 PHASES = {
+    **R3_PHASES,
     "micro": (micro_tasks, run_micro),
     "ft": (ft_tasks, run_ft),
     "arima": (arima_tasks, run_arima),

@@ -67,3 +67,20 @@ def test_gift_hospital_known_counts():
     # each series has 84 points: val_start = 60, ends in [24, 60] -> 37 windows
     assert int(train_pool_size(ds.series, spec).sum()) == 767 * 37
     assert len(sample_train_windows(ds.series, spec, 1000, seed=1)) == 1000
+
+
+def test_nested_budgets_are_nested_and_seed_independent():
+    from tsfm_adapt.data.windows import PoolTooSmall, nested_train_windows
+
+    ds = GiftDataset("m4_hourly")
+    spec = SplitSpec.for_dataset(ds, 512)
+    w = {b: nested_train_windows(ds.series, spec, b, data_seed=0) for b in (64, 512, 4096)}
+    keys = {b: set(zip(x.series_idx.tolist(), x.ends.tolist())) for b, x in w.items()}
+    assert keys[64] <= keys[512] <= keys[4096]
+    assert [len(k) for k in keys.values()] == [64, 512, 4096]
+    again = nested_train_windows(ds.series, spec, 512, data_seed=0)
+    assert set(zip(again.series_idx.tolist(), again.ends.tolist())) == keys[512]
+    other = nested_train_windows(ds.series, spec, 512, data_seed=1)
+    assert set(zip(other.series_idx.tolist(), other.ends.tolist())) != keys[512]
+    with pytest.raises(PoolTooSmall):
+        nested_train_windows(ds.series, spec, 64, min_pool=10**9)

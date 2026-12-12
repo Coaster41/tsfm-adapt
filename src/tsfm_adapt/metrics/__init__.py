@@ -8,6 +8,10 @@
 * PCE: probabilistic calibration error, mean over levels q of |coverage(q) - q|, with
   coverage(q) = fraction of target points below the q-quantile forecast.
 
+* IW80: mean width of the 80% central interval (q0.9 - q0.1), per window divided by the same
+  seasonal-naive scale as MASE (scale-free); ``iw80_rel`` divides by mean |y| instead.
+  COV80: fraction of target points inside [q0.1, q0.9].
+
 Quantile forecasts are [N, H, Q] over ``levels``; levels needed by a metric are
 linearly interpolated from the model's own grid.
 """
@@ -67,8 +71,15 @@ def evaluate(
     levels = np.asarray(levels)
     median = interpolate_levels(q, levels, np.array([0.5]))[..., 0]
     scales = np.array([seasonal_error(h, season) for h in histories])
+    lo, hi = interpolate_levels(q, levels, np.array([0.1, 0.9])).transpose(2, 0, 1)
+    width = np.nanmean(np.where(np.isnan(y), np.nan, hi - lo), axis=1)
+    ok = np.isfinite(width / scales)
+    mask = ~np.isnan(y)
     return {
         "mase": mase(y, median, scales),
         "wql": wql(y, q, levels),
         "pce": pce(y, q, levels),
+        "iw80": float(np.mean((width / scales)[ok])),
+        "iw80_rel": float(np.nansum(np.where(mask, hi - lo, 0.0)) / np.nansum(np.abs(y[mask]))),
+        "cov80": float(((y >= lo) & (y <= hi))[mask].mean()),
     }
