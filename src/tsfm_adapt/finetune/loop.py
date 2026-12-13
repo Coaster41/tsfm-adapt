@@ -1,7 +1,7 @@
 """One FT loop for every model and method (methods differ only in trainable params).
 
 Loss: pinball loss averaged over the model's own quantile levels and the horizon,
-divided per window by the mean |context| (so series of different scale weigh the same;
+divided per window by max(mean |context|, 0.1 x mean |target|) (so series of different scale weigh the same;
 the model still sees raw values and applies its own scaler). Training computes it on
 ``adapter.forward_train`` (teacher-forced where the model rolls out over the horizon);
 validation and test always use the library ZS path ``adapter.forward``.
@@ -119,14 +119,24 @@ def _collapse(names) -> str:
 def scaled_pinball(
     q: torch.Tensor, y: torch.Tensor, ctx: torch.Tensor, levels: torch.Tensor, reduce: bool = True
 ) -> torch.Tensor:
-    """Mean pinball loss over levels/horizon, per window scaled by mean |context|."""
+    """Mean pinball loss over levels/horizon, per window scaled by
+    max(mean |context|, 0.1 x mean |target|).
+
+    The target term is a floor for degenerate windows only: a (near-)zero context before a
+    non-zero target (e.g. an electricity meter switching on) used to get weight ~1/1e-6 and
+    dominated whole batches (pilot, electricity/H: identical loss spike in every model at the
+    same step). Windows whose context and target are both all-zero carry no scale and get
+    weight 0. On nar_pos, dysts, ecg, m4_hourly, hospital and us_births no training or
+    validation window has target > 10x context, so the loss there is unchanged."""
     q = q.float()
     diff = y.unsqueeze(-1) - q
     loss = torch.maximum(levels * diff, (levels - 1) * diff).mean(-1)
     mask = ~torch.isnan(y)
     loss = torch.where(mask, loss, 0.0).sum(1) / mask.sum(1).clamp(min=1)
-    scale = torch.nanmean(ctx.abs(), dim=1).nan_to_num(1.0).clamp(min=1e-6)
-    per_window = loss / scale
+    ctx_scale = torch.nanmean(ctx.abs(), dim=1).nan_to_num(1.0)
+    tgt_scale = torch.where(mask, y.abs(), 0.0).sum(1) / mask.sum(1).clamp(min=1)
+    scale = torch.maximum(ctx_scale, 0.1 * tgt_scale)
+    per_window = torch.where(scale > 0, loss / scale.clamp(min=1e-6), 0.0)
     return per_window.mean() if reduce else per_window
 
 
