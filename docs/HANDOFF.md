@@ -15,7 +15,8 @@
 | C2 overfit 32 windows | PASS 51 + 17 head plateaus; 2 long-horizon misses | kairos-23m LoRA H 720: TF −84% / inference −88% at its best LR (rank-8 capacity; transfer 0.97+). moirai2-11m full H 720: TF −98%, inference −71% (transfer 0.73, the C3 TF/AR gap). All short-horizon (H 48) cases pass. The LR order tries grid top, then centre, then low |
 | C3 TF vs inference | PASS 8/12 at H 720; pilot horizons not affected | Rerun on the /100 grid (job 43527). Fails: kairos full/LoRA (Spearman 0.43/0.68), timesfm25 head (−0.77), tirex2 LoRA (0.25). Selection and early stopping use the inference loss, and every pilot horizon (≤60) is a single pass for every model, where TF = inference. **User decision before the main grid:** long-horizon TF for rollout models (DECISIONS) |
 | C4 part 2 published GIFT numbers | PASS | `results/gates/c4_published.md` |
-| A5 eval cadence | ran (job 43523) | `results/r3/cadence/`; analysis in PILOT_REPORT / TIMING_REPORT |
+| A5 eval cadence | PASS (job 43523, 96/96) | `results/r3/cadence/summary.md` (`scripts/cadence_summary.py`). every 25/patience 6 uses 0.77× the GPU time of every 50/patience 5 (median steps 400 vs 500). Δ deployed test MASE median 0.00%, IQR within ±0.25% of ZS MASE. Recommended for the main grid; the pilot keeps 50/5 |
+| A4 packing | PASS (job 43500, 70 groups) | `results/r3/packing/summary.md` (`scripts/packing_summary.py`). Median aggregate gain at k = 2/3/4 runs per GPU: plain ×1.87/2.64/3.11, MPS ×1.94/2.65/3.62. A single run keeps the GPU 14–35% busy and one core at 100% (launch-bound). The CPU binds only beyond ~8 runs per GPU (1 core per run, 64 cores); jobs must request ≥ k+1 cores. Packed runs are flagged `gpu_shared` |
 | D pilot | RUNNING (job 43536, 440 cells, dataset-major) | `results/pilot/`; ARIMA done (`results/pilot/arima`) |
 
 ---
