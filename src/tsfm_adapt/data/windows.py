@@ -95,13 +95,28 @@ class Windows:
         return self.series[self.series_idx[i]][: e - self.prediction_length]
 
 
+def leading_missing(series: list[np.ndarray]) -> np.ndarray:
+    """Index of the first finite value of each series (its length if it has none)."""
+    out = np.empty(len(series), dtype=np.int64)
+    for i, s in enumerate(series):
+        fin = np.isfinite(s)
+        out[i] = int(np.argmax(fin)) if fin.any() else len(s)
+    return out
+
+
 def train_pool_size(series: list[np.ndarray], spec: SplitSpec) -> np.ndarray:
-    """Number of valid stride-1 training windows per series."""
+    """Number of valid stride-1 training windows per series.
+
+    The pool of a series starts at its first observed value, so every window has at least
+    ``min_context`` observed context points (electricity/H: 212 of 370 series start with
+    up to 31k NaN; counting from index 0 put 21% of the windows' whole context in that
+    padding). Series without leading NaN are unaffected."""
     h = spec.prediction_length
+    lead = leading_missing(series)
     out = np.empty(len(series), dtype=np.int64)
     for i, s in enumerate(series):
         val_start, _ = spec.boundaries(len(s))
-        out[i] = max(0, val_start - (h + spec.min_context) + 1)
+        out[i] = max(0, val_start - lead[i] - (h + spec.min_context) + 1)
     return out
 
 
@@ -118,8 +133,8 @@ def sample_train_windows(
     flat = np.sort(rng.choice(total, size=n, replace=False))
     offsets = np.concatenate([[0], np.cumsum(counts)])
     sidx = np.searchsorted(offsets, flat, side="right") - 1
-    first_end = spec.prediction_length + spec.min_context
-    ends = first_end + (flat - offsets[sidx])
+    first_end = spec.prediction_length + spec.min_context + leading_missing(series)
+    ends = first_end[sidx] + (flat - offsets[sidx])
     return Windows(series, sidx, ends, spec.context_length, spec.prediction_length, budget)
 
 
@@ -150,8 +165,8 @@ def nested_train_windows(
     flat = np.sort(order[: min(budget, total)])
     offsets = np.concatenate([[0], np.cumsum(counts)])
     sidx = np.searchsorted(offsets, flat, side="right") - 1
-    first_end = spec.prediction_length + spec.min_context
-    ends = first_end + (flat - offsets[sidx])
+    first_end = spec.prediction_length + spec.min_context + leading_missing(series)
+    ends = first_end[sidx] + (flat - offsets[sidx])
     return Windows(series, sidx, ends, spec.context_length, spec.prediction_length, budget)
 
 

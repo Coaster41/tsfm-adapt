@@ -84,3 +84,16 @@ def test_nested_budgets_are_nested_and_seed_independent():
     assert set(zip(other.series_idx.tolist(), other.ends.tolist())) != keys[512]
     with pytest.raises(PoolTooSmall):
         nested_train_windows(ds.series, spec, 64, min_pool=10**9)
+
+
+def test_leading_nan_excluded_from_pool():
+    import numpy as np
+    from tsfm_adapt.data.windows import nested_train_windows
+    spec = SplitSpec(context_length=16, prediction_length=4, test_windows=1, val_windows=1, min_context=4)
+    clean = np.arange(100, dtype=np.float32)
+    padded = np.concatenate([np.full(50, np.nan, np.float32), np.arange(50, dtype=np.float32)])
+    assert list(train_pool_size([clean, padded], spec)) == [85, 35]
+    w = nested_train_windows([clean, padded], spec, 64, min_pool=0)
+    for i in range(len(w)):
+        ctx, y = w.get(i)
+        assert np.isfinite(ctx).sum() >= spec.min_context and np.isfinite(y).all()

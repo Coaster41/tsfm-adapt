@@ -126,7 +126,7 @@ def scaled_pinball(
     non-zero target (e.g. an electricity meter switching on) used to get weight ~1/1e-6 and
     dominated whole batches (pilot, electricity/H: identical loss spike in every model at the
     same step). Windows whose context and target are both all-zero carry no scale and get
-    weight 0. On nar_pos, dysts, ecg, m4_hourly, hospital and us_births no training or
+    weight 0, as do windows with no observed context value (none since the sampler fix). On nar_pos, dysts, ecg, m4_hourly, hospital and us_births no training or
     validation window has target > 10x context, so the loss there is unchanged."""
     q = q.float()
     diff = y.unsqueeze(-1) - q
@@ -136,7 +136,8 @@ def scaled_pinball(
     ctx_scale = torch.nanmean(ctx.abs(), dim=1).nan_to_num(1.0)
     tgt_scale = torch.where(mask, y.abs(), 0.0).sum(1) / mask.sum(1).clamp(min=1)
     scale = torch.maximum(ctx_scale, 0.1 * tgt_scale)
-    per_window = torch.where(scale > 0, loss / scale.clamp(min=1e-6), 0.0)
+    observed = torch.isfinite(ctx).any(1)  # a context with no observed value carries no signal
+    per_window = torch.where((scale > 0) & observed, loss / scale.clamp(min=1e-6), 0.0)
     return per_window.mean() if reduce else per_window
 
 
