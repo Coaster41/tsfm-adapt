@@ -459,6 +459,32 @@ def run_pilot_cell(task: dict, cfg: dict, device) -> list[dict]:
     return rows
 
 
+# ---------------------------------------------------------------- D diagnostic: positive control, longer
+
+def pctrl_tasks(cfg: dict) -> list[dict]:
+    """Positive-control diagnostic: does the gap to the oracle close with more steps / a higher LR?
+    One seed-0 run per (model, method, LR multiplier of the grid top)."""
+    d = cfg["dataset"]
+    t = Task.from_dict(d)
+    return [{"id": f"P__{t.slug}__{cfg['budget']}__{m}__{meth}__x{k:g}", "model": m, "method": meth,
+             "dataset": d, "budget": cfg["budget"], "lr_mult": k}
+            for m in cfg["models"] for meth in _methods(m, cfg) for k in cfg["lr_mults"]]
+
+
+def run_pctrl(task: dict, cfg: dict, device) -> list[dict]:
+    data = Data(Task.from_dict(task["dataset"]))
+    model, method = task["model"], task["method"]
+    lr = grid_for(model, method)[-1] * task["lr_mult"]
+    a = make_adapter(model, device, data)
+    zs = test_metrics(a, data)
+    t0 = time.perf_counter()
+    with SharingMonitor(a.device) as mon:
+        res = finetune(a, data.train(task["budget"]), data.val, ft_config(method, lr, **cfg.get("ft", {})))
+        m = test_metrics(a, data) if res.best_step > 0 else None
+    return [{"model": model, "method": method, "budget": task["budget"], "lr": lr, "lr_mult": task["lr_mult"],
+             "seed": 0, **_run_row(res, data, m, zs), "gpu_s": time.perf_counter() - t0, **mon.fields()}]
+
+
 PHASES = {
     "lrrange": (lrrange_tasks, run_lrrange),
     "audit": (audit_tasks, run_audit),
@@ -468,4 +494,5 @@ PHASES = {
     "lrsweep": (lrsweep_tasks, run_lrsweep),
     "cadence": (cadence_tasks, run_cadence),
     "pilot": (pilot_tasks, run_pilot_cell),
+    "pctrl": (pctrl_tasks, run_pctrl),
 }

@@ -1,0 +1,19 @@
+# Pilot diagnostic (positive control): the 2000-step pilot cap and the grid top were hit by most
+# nar_pos 32768 cells. Same data/val/test, seed 0, 5x the step cap, patience 20, LR = grid top x {1, 4}.
+dataset: {name: "custom:nar_pos", term: short, context_length: 512}
+budget: 32768
+models: [chronos2-28m, chronos3-25m, toto2-22m, timestral-28m, moirai2-11m, kairos-23m, nbeats]
+methods: [head, lora, full]
+lr_mults: [1, 4]
+ft:
+  max_steps: 10000
+  batch_size: 32
+  eval_every: 50
+  patience: 20
+  weight_decay: 0.0
+  grad_clip: 1.0
+  lora_rank: 8
+  bf16: true
+  num_workers: 0
+  max_val_windows: 512
+  eval_batch_size: 128

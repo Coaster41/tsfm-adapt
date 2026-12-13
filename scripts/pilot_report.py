@@ -182,6 +182,70 @@ def fig_size(c: pd.DataFrame) -> None:
     plt.close(fig)
 
 
+ARIMA = Path("results/pilot/arima/rows")
+MAX_STEPS = 2000
+
+
+def extras(c: pd.DataFrame, df: pd.DataFrame) -> tuple[dict, list[str]]:
+    """Breakdown tables: gain by method x budget, LR-grid edge selections, step-cap hits,
+    references (N-BEATS from scratch, capped AutoARIMA)."""
+    fm = c[(c.model != "nbeats") & c.g_ft_mase.notna()].copy()
+    out: dict = {}
+    lines = ["### Median ft_effect gain (MASE) and share of cells positive above noise, by method x budget", "",
+             "| dataset | method | budget | n | median g_ft | positive above noise | median seed sd |", "|---|---|---|---|---|---|---|"]
+    for (ds, meth, b), g in fm.groupby(["ds", "method", "budget"]):
+        lines.append(f"| {ds} | {meth} | {b} | {len(g)} | {g.g_ft_mase.median():+.3f} | "
+                     f"{((g.g_ft_mase > 0) & g.above_noise_ft).mean():.0%} | {g.g_ft_mase_sd.median():.4f} |")
+    lines += ["", "### Selected LR position in the 3-point grid (0 = lowest, 2 = highest), foundation models", "",
+              "| method | budget | n | idx 0 | idx 1 | idx 2 |", "|---|---|---|---|---|---|"]
+    lr = {}
+    for (meth, b), g in fm.groupby(["method", "budget"]):
+        f = g.lr_index.value_counts(normalize=True)
+        lr[f"{meth}_{b}"] = {int(k): float(v) for k, v in f.items()}
+        lines.append(f"| {meth} | {b} | {len(g)} | {f.get(0, 0):.0%} | {f.get(1, 0):.0%} | {f.get(2, 0):.0%} |")
+    out["lr_index_share"] = lr
+    sel = df[(df.model != "nbeats") & df.selected_lr.notna() & np.isclose(df.lr, df.selected_lr)]
+    cap = sel.assign(capped=sel.steps >= MAX_STEPS).groupby(["ds", "budget"]).capped.mean()
+    out["step_cap_share"] = {f"{d}_{b}": float(v) for (d, b), v in cap.items()}
+    lines += ["", f"### Share of selected-LR runs that reached the {MAX_STEPS}-step cap (no early stop)", "",
+              "| dataset | budget 512 | budget 32768 |", "|---|---|---|"]
+    for ds in [d for d in ROLE if d in set(sel.ds)]:
+        lines.append(f"| {ds} | {cap.get((ds, 512), np.nan):.0%} | {cap.get((ds, 32768), np.nan):.0%} |")
+    lines += ["", "### References: zero-shot / best FT foundation model vs N-BEATS (from scratch) and capped AutoARIMA (test MASE)", "",
+              "| dataset | median FM ZS | best FM ZS | median FM ft 512 | best FM ft 512 | median FM ft 32768 | best FM ft 32768 | N-BEATS 512 | N-BEATS 32768 | AutoARIMA |",
+              "|---|---|---|---|---|---|---|---|---|---|"]
+    ar = {}
+    if ARIMA.exists() and glob.glob(str(ARIMA / "*.parquet")):
+        a = pd.concat([pd.read_parquet(f) for f in glob.glob(str(ARIMA / "*.parquet"))])
+        ar = dict(zip(a.dataset.map(dname), a.zs_mase))
+    refs = {}
+    for ds in [d for d in ROLE if d in set(c.ds)]:
+        d = fm[fm.ds == ds]
+        zs = d.groupby("model").zs_mase.first()
+        nb = c[(c.ds == ds) & (c.model == "nbeats")].set_index("budget").ft_mase
+        r = {"fm_zs_median": float(zs.median()), "fm_zs_best": float(zs.min()),
+             "nbeats_512": float(nb.get(512, np.nan)), "nbeats_32768": float(nb.get(32768, np.nan)),
+             "arima": float(ar.get(ds, np.nan))}
+        for b in (512, 32768):
+            r[f"fm_ft_median_{b}"] = float(d[d.budget == b].ft_mase.median())
+            r[f"fm_ft_best_{b}"] = float(d[d.budget == b].ft_mase.min())
+        refs[ds] = r
+        lines.append(f"| {ds} | {r['fm_zs_median']:.3f} | {r['fm_zs_best']:.3f} | {r['fm_ft_median_512']:.3f} | {r['fm_ft_best_512']:.3f} | "
+                     f"{r['fm_ft_median_32768']:.3f} | {r['fm_ft_best_32768']:.3f} | {r['nbeats_512']:.3f} | {r['nbeats_32768']:.3f} | {r['arima']:.3f} |")
+    out["references"] = refs
+    # per-model median OOD gain (skeptic check)
+    ood = fm[fm.ds.isin(["dysts", "ecg"])]
+    out["per_model_median_ood_gain"] = {m: float(v) for m, v in ood.groupby("model").g_ft_mase.median().items()}
+    neg = fm[fm.ds == "electricity/H"]
+    if len(neg):
+        lines += ["", "### Negative control: per-model median ft_effect / deployed gain (MASE)", "",
+                  "| model | median g_ft | median g_dep | max g_ft | cells deployed = ZS |", "|---|---|---|---|---|"]
+        for m in [m for m in MODEL_ORDER if m in set(neg.model)]:
+            g = neg[neg.model == m]
+            lines.append(f"| {m} | {g.g_ft_mase.median():+.3f} | {g.g_dep_mase.median():+.3f} | {g.g_ft_mase.max():+.3f} | {g.deployed_zs_frac.mean():.0%} |")
+    return out, lines
+
+
 def main() -> None:
     import sys
 
@@ -224,7 +288,10 @@ def main() -> None:
             per["median_zs_mase"] = float(fm.zs_mase.median())
         nums["per_dataset"][ds] = per
         lines += [f"### {ds} ({ROLE[ds]})", ""] + cell_table(c, ds) + [""]
+    ex, ex_lines = extras(c, df)
+    nums.update(ex)
     (OUT / "tables.md").write_text("\n".join(lines) + "\n")
+    (OUT / "breakdown.md").write_text("\n".join(ex_lines) + "\n")
     (OUT / "numbers.json").write_text(json.dumps(nums, indent=1, default=float))
     fig_gain_heatmap(c)
     fig_noise(c)
