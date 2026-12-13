@@ -1,0 +1,7 @@
+{
+ "c1": "55/55 pass",
+ "c2": "51 pass, 17 head plateau, 2 fail of 70",
+ "c3": "8/12 pass",
+ "c5": "55/55 pass",
+ "c6": "34/55 interior or flat, 21 at the edge of the sweep; post-hoc: 3-point grid regret median 0.00%, max 0.98%, <0.5% in 54/55"
+}

@@ -108,7 +108,7 @@ def c5(df):
 def c6(df):
     if df.empty:
         return [], "not run"
-    rows = []
+    rows, regrets = [], []
     for (m, meth), g in df[df.status == "ok"].groupby(["model", "method"]):
         g = g.sort_values("mult")
         val = g.best_val_loss.where(~g.diverged & (g.best_step > 0))
@@ -121,12 +121,23 @@ def c6(df):
         interior = 0 < i < len(g) - 1
         st = "PASS (U)" if interior else ("PASS (flat)" if spread < 0.01 else "EDGE")
         zs = float(g.val_history.iloc[0].split(";")[0].split(":")[1])
-        rows.append((f"{m}/{meth}", st, f"best ×{g.mult.iloc[i]:g}; ZS val {zs:.4f}; " + curve))
+        # Post-hoc diagnostic (added after the first C6 results; not part of the pass rule):
+        # how much worse the protocol's 3-point grid {x1/4, x1, x4} is than the sweep's best,
+        # relative to the sweep best and to the best gain over zero-shot.
+        on_grid = val[g.mult.isin([0.25, 1.0, 4.0]).to_numpy()]
+        best = float(np.nanmin(val))
+        regret = (float(np.nanmin(on_grid)) - best) / best if on_grid.notna().any() else float("nan")
+        gain = (zs - best) / zs
+        regrets.append(regret)
+        rows.append((f"{m}/{meth}", st, f"best ×{g.mult.iloc[i]:g}; grid regret {regret:.2%} "
+                     f"(best gain over ZS {gain:.2%}); ZS val {zs:.4f}; " + curve))
     for _, r in df[df.status != "ok"].iterrows():
         rows.append((r.task_id, "ERROR", r.status[:120]))
     n = sum(s.startswith("PASS") for _, s, _ in rows)
     ne = sum(s == "EDGE" for _, s, _ in rows)
-    return rows, f"{n}/{len(rows)} interior or flat, {ne} at the edge of the sweep"
+    r = np.array(regrets)
+    return rows, (f"{n}/{len(rows)} interior or flat, {ne} at the edge of the sweep; post-hoc: 3-point grid "
+                  f"regret median {np.nanmedian(r):.2%}, max {np.nanmax(r):.2%}, <0.5% in {int((r < 0.005).sum())}/{len(r)}")
 
 
 def main():
