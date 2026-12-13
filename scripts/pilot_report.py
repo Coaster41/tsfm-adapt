@@ -107,7 +107,7 @@ def fig_gain_heatmap(c: pd.DataFrame) -> None:
     dss = [d for d in ROLE if d in set(c.ds)]
     cols = [(m, b) for b in sorted(c.budget.unique()) for m in ("head", "lora", "full")]
     fig, axes = plt.subplots(1, len(dss), figsize=(4.2 * len(dss), 7), sharey=True, squeeze=False)
-    models = [m for m in MODEL_ORDER if m in set(c.model)]
+    models = [m for m in MODEL_ORDER if m in set(c.model) and m != "nbeats"]  # N-BEATS "ZS" = random init
     for ax, ds in zip(axes[0], dss):
         M = np.full((len(models), len(cols)), np.nan)
         for i, m in enumerate(models):
@@ -243,6 +243,21 @@ def extras(c: pd.DataFrame, df: pd.DataFrame) -> tuple[dict, list[str]]:
         for m in [m for m in MODEL_ORDER if m in set(neg.model)]:
             g = neg[neg.model == m]
             lines.append(f"| {m} | {g.g_ft_mase.median():+.3f} | {g.g_dep_mase.median():+.3f} | {g.g_ft_mase.max():+.3f} | {g.deployed_zs_frac.mean():.0%} |")
+    pc = Path("results/pilot/pctrl/rows")
+    if glob.glob(str(pc / "*.parquet")):
+        d = pd.concat([pd.read_parquet(f) for f in glob.glob(str(pc / "*.parquet"))])
+        base = c[(c.ds == "nar_pos") & (c.budget == 32768)][["model", "method", "ft_mase", "steps_mean"]]
+        d = d.merge(base, on=["model", "method"], suffixes=("", "_pilot"))
+        lines += ["", "### Positive-control diagnostic (nar_pos, 32768, seed 0): 10000-step cap, patience 20, LR = grid top x {1, 4}", "",
+                  "| model | method | pilot ft MASE (3 seeds) | pilot steps | x1: ft MASE / steps | x4: ft MASE / steps |", "|---|---|---|---|---|---|"]
+        for (m, meth), g in d.groupby(["model", "method"]):
+            r = {k: g[g.lr_mult == k] for k in (1, 4)}
+            cell = lambda k: (f"{r[k].ft_mase.iloc[0]:.3f} / {int(r[k].steps.iloc[0])}" + (" (cap)" if r[k].steps.iloc[0] >= 10000 else "")) if len(r[k]) else "—"
+            lines.append(f"| {m} | {meth} | {g.ft_mase_pilot.iloc[0]:.3f} | {g.steps_mean.iloc[0]:.0f} | {cell(1)} | {cell(4)} |")
+        best = d.groupby(["model", "method"]).ft_mase.min()
+        out["pctrl"] = {"n_runs": len(d), "best_mase": float(d.ft_mase.min()),
+                        "median_rel_improvement_vs_pilot": float((1 - best / d.groupby(["model", "method"]).ft_mase_pilot.first()).median()),
+                        "gpu_h": float(d.gpu_s.sum() / 3600)}
     return out, lines
 
 
