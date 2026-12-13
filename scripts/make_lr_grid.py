@@ -1,7 +1,7 @@
 """B2: write configs/lr_grid.yaml from the LR range-test rows (phase `lrrange`).
 
 One rule for every (model, method), no hand edits: lr_div = LR where the 140-step
-exponential ramp (1e-6 -> 10) diverges; centre = lr_div / 10; grid = centre x {1/4, 1, 4}
+exponential ramp (1e-6 -> 10) diverges; centre = lr_div / 100; grid = centre x {1/4, 1, 4}
 (tsfm_adapt.finetune.lr_range.lr_grid). Usage: python scripts/make_lr_grid.py [rows_dir]
 """
 
@@ -23,7 +23,7 @@ if len(bad):
     print("NOT OK:\n", bad[["task_id", "status"]].to_string())
 out = {"_rule": f"lr_div from LR range test (m4_hourly short, ctx 512, 4096 nested windows, batch 32, AdamW, "
                 f"140 steps 1e-6->10 exponential, diverge = loss non-finite or EMA(0.9) > {DIV_FACTOR}x min EMA); "
-                "centre = lr_div/10; grid = centre x {1/4, 1, 4}",
+                "centre = lr_div/100; grid = centre x {1/4, 1, 4}",
        "_source": rows}
 for _, r in df[df.status == "ok"].sort_values(["model", "method"]).iterrows():
     lr_div, step = lr_div_from_trace(r.trace, DIV_FACTOR)

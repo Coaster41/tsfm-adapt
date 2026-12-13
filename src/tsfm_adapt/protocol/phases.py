@@ -161,7 +161,9 @@ def run_audit(task: dict, cfg: dict, device) -> list[dict]:
     is_struct = {n: any(r.search(n) for r in structural) for n in trainable}
     expected_zero = [n for n in trainable if is_struct[n] and g_eval[n] <= ZERO_GRAD_REL * geval_max]
     structural_nonzero = [n for n in trainable if is_struct[n] and n not in expected_zero]
-    unexpected_zero = [n for n in zero if not is_struct[n]]
+    # "dead" = exactly zero gradient everywhere (u-muP models have legitimately tiny grads on
+    # some tensors, so a relative tolerance would flag live parameters)
+    unexpected_zero = [n for n in trainable if not is_struct[n] and float(gsum[n]) == 0.0]
     zero = sorted(set(zero) | set(expected_zero))
     frozen_changed = [n for n, p in named.items() if not p.requires_grad and not torch.equal(p, frozen0[n])]
     buffers_changed = [n for n, b in a.module.named_buffers() if n in buffers0 and not torch.equal(b, buffers0[n])]
@@ -212,19 +214,13 @@ def overfit_tasks(cfg: dict) -> list[dict]:
     return tasks
 
 
-def run_overfit(task: dict, cfg: dict, device) -> list[dict]:
-    s = task["setting"]
-    data = Data(Task.from_dict(s["dataset"]))
-    model, method = task["model"], task["method"]
+def _overfit_once(model: str, method: str, data: Data, w, lr: float, cfg: dict, device) -> dict:
     a = make_adapter(model, device, data)
-    w = data.train(4096)
     pairs = [w.get(i) for i in range(32)]
     ctx = torch.stack([torch.from_numpy(c) for c, _ in pairs]).to(a.device)
     y = torch.stack([torch.from_numpy(t) for _, t in pairs]).to(a.device)
     levels = torch.tensor(a.quantile_levels, device=a.device)
     h = data.horizon
-    grid = load_lr_grid()
-    lr = grid[model][method]["grid"][-1] * cfg.get("lr_mult", 1.0)
     torch.manual_seed(0)
     apply_method(a, method, 8)
     trainable = [p for p in a.module.parameters() if p.requires_grad]
@@ -242,7 +238,7 @@ def run_overfit(task: dict, cfg: dict, device) -> list[dict]:
 
     tf0, inf0 = losses()
     curve = [(0, tf0, inf0)]
-    best_tf, step, t0 = tf0, 0, time.perf_counter()
+    step, t0 = 0, time.perf_counter()
     max_steps, check = cfg.get("max_steps", 2000), cfg.get("check_every", 100)
     a.module.train()
     diverged = False
@@ -258,17 +254,45 @@ def run_overfit(task: dict, cfg: dict, device) -> list[dict]:
             if tf < cfg.get("stop_at", 0.02) * tf0:
                 break
     tf1, inf1 = losses()
+    if not (math.isfinite(tf1) and math.isfinite(inf1)):
+        diverged = True
     tf_drop, inf_drop = 1 - tf1 / tf0, 1 - inf1 / inf0
     transfer = inf_drop / tf_drop if tf_drop > 0 else math.nan
     passed = tf_drop >= 0.9 and transfer >= cfg.get("min_transfer", 0.8) and not diverged
-    return [{
-        "model": model, "method": method, "setting": s["name"], "horizon": h, "lr": lr, "steps": step,
+    row = {
+        "model": model, "method": method, "horizon": h, "lr": lr, "steps": step,
         "tf_loss_0": tf0, "tf_loss_end": tf1, "inf_loss_0": inf0, "inf_loss_end": inf1,
         "tf_drop": tf_drop, "inf_drop": inf_drop, "transfer": transfer, "diverged": diverged,
         "teacher_forcing": a.teacher_forcing, "uses_tf": a.teacher_forcing != "none" and h > (a.single_pass_horizon or 10**9),
-        "pass": passed, "pass_loss_only": tf_drop >= 0.9, "gpu_s": time.perf_counter() - t0,
+        "pass": passed, "pass_loss_only": tf_drop >= 0.9 and not diverged, "gpu_s": time.perf_counter() - t0,
         "curve": ";".join(f"{st}:{x:.4g}:{z:.4g}" for st, x, z in curve),
-    }]
+    }
+    del a
+    free(device)
+    return row
+
+
+def run_overfit(task: dict, cfg: dict, device) -> list[dict]:
+    """Memorise 32 fixed windows. LR: top of the (model, method) grid; if that diverges or
+    does not reach a 90% TF-loss drop, retry from the pretrained weights at the grid centre,
+    then the grid bottom (a 2000-step run on 32 windows is harsher than the 100-step range
+    ramp). The first LR that memorises is reported; every attempt is listed."""
+    s = task["setting"]
+    data = Data(Task.from_dict(s["dataset"]))
+    model, method = task["model"], task["method"]
+    w = data.train(4096)
+    g = load_lr_grid()[model][method]["grid"]
+    attempts = []
+    for lr in (g[-1], g[1], g[0]):
+        row = _overfit_once(model, method, data, w, lr * cfg.get("lr_mult", 1.0), cfg, device)
+        attempts.append(row)
+        if row["pass_loss_only"]:
+            break
+    row = dict(attempts[-1])
+    row.update(setting=s["name"], n_attempts=len(attempts),
+               attempts=" | ".join(f"lr {r['lr']:.3g}: TF -{r['tf_drop']:.0%}, inf -{r['inf_drop']:.0%}"
+                                   f"{' DIV' if r['diverged'] else ''}" for r in attempts))
+    return [row]
 
 
 # ---------------------------------------------------------------- C3: objective consistency

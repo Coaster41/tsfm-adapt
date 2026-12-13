@@ -104,7 +104,8 @@ def run_seconds(model: str, method: str, L: float, budget: int, fits: dict, sc: 
     f = ft.get((model, method))
     if f is None or model not in infer_fits:
         return None
-    steps = float(np.clip(f["s0"] + f["s1"] * np.log(budget), f["min_steps"], f["max_steps"]))
+    lo = max(f["min_steps"], sc.get("min_run_steps", 0))  # round-3 loop never stops before 300 steps
+    steps = float(np.clip(f["s0"] + f["s1"] * np.log(budget), lo, f["max_steps"]))
     if (model, method) in step_fits and np.isfinite(f["k"]):
         per_step = f["k"] * line(step_fits[(model, method)], L)
     else:
@@ -113,6 +114,33 @@ def run_seconds(model: str, method: str, L: float, budget: int, fits: dict, sc: 
     n_evals = 1 + steps / f["eval_every"]
     return fits.get("calibration", 1.0) * (steps * per_step + n_evals * sc["val_windows"] * inf
             + sc["test_windows"] * inf) + sc["run_overhead_s"]
+
+
+def runs_per_cell(sc: dict) -> int:
+    """Round 3: ``runs_per_cell`` (3 LRs at seed 0 + 2 more seeds = 5); round 2: HP trials x seeds."""
+    return sc.get("runs_per_cell", sc.get("n_hp_trials", 1) * sc.get("n_seeds", 1))
+
+
+def packing_speedups(path: Path) -> dict:
+    """model -> best measured aggregate-throughput gain from k concurrent runs per GPU (A4),
+    taken over k and mode (plain / MPS) at the method with the smaller gain (conservative)."""
+    if not path.exists():
+        return {}
+    df = pd.read_json(path, lines=True)
+    df = df[df.status == "ok"]
+    if df.empty:
+        return {}
+    df = df.assign(rate=df.k / df.wall_s_mean)
+    out = {}
+    for model, g in df.groupby("model"):
+        per_method = []
+        for _, gm in g.groupby("method"):
+            base = gm[gm.k == 1].rate
+            if len(base):
+                per_method.append(float(gm.rate.max() / base.iloc[0]))
+        if per_method:
+            out[model] = min(per_method)
+    return out
 
 
 def scenario_cost(sc: dict, fits: dict) -> pd.DataFrame:
@@ -126,8 +154,7 @@ def scenario_cost(sc: dict, fits: dict) -> pd.DataFrame:
                 for budget in sc["budgets"]:
                     s = run_seconds(model, method, L, budget, fits, sc)
                     total = np.nan if s is None else total + s * mix["fraction"] * sc["n_datasets"]
-            rows.append({"model": model, "method": method,
-                         "gpu_h": total * sc["n_hp_trials"] * sc["n_seeds"] / 3600})
+            rows.append({"model": model, "method": method, "gpu_h": total * runs_per_cell(sc) / 3600})
     return pd.DataFrame(rows)
 
 
@@ -149,7 +176,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=None, help="also write the tables (markdown)")
     args = ap.parse_args()
     cfg = yaml.safe_load(args.scenarios.read_text())
-    a, b = load(args.timing / "raw" / "phaseA"), load(args.timing / "raw" / "phaseB")
+    a = load(args.timing / "raw" / "phaseA")
+    b2, b3 = load(args.timing / "raw" / "phaseB"), load(args.timing / "raw" / "phaseB_r3")
+    if len(b3):  # round-3 loop (two checkpoints, TF, grid-centre LRs) supersedes round 2 per (model, method)
+        new_keys = set(zip(b3.model, b3.method))
+        b2 = b2[[k not in new_keys for k in zip(b2.model, b2.method)]]
+        b2 = b2.assign(phase="B_r2")
+        b3 = b3.assign(phase="B_r3")
+    b = pd.concat([b2, b3], ignore_index=True) if len(b3) else b2
     step_fits, infer_fits = fit_phase_a(a, cfg["batch_size"])
     fits = {"step": step_fits, "infer": infer_fits, "ft": fit_phase_b(b, step_fits, cfg["max_steps"])}
 
@@ -158,12 +192,16 @@ def main() -> None:
     by_ds = (bt.groupby("dataset").actual_s.sum() / bt.groupby("dataset").pred_s.sum()).round(2)
     fits["calibration"] = calib
 
+    speedups = packing_speedups(Path(cfg.get("packing_results", "results/r3/packing/rows.jsonl")))
     days = (dt.date.fromisoformat(cfg["deadline"]) - dt.date.fromisoformat(cfg["start"])).days
     out = [f"Compute window {cfg['start']} → {cfg['deadline']}: {days} days "
            f"({days * 24 * 4:,} GPU-h on 4 GPUs, {days * 24 * 8:,} on 8; packing {cfg['packing']:.0%}).\n",
            f"Backtest on {len(bt)} Phase B runs: measured / predicted GPU time = {calib:.2f} "
            f"(per dataset: {', '.join(f'{k} {v}' for k, v in by_ds.items())}); "
            "all costs below are multiplied by it.\n",
+           "Wall-clock columns: without / with the measured per-model packing speedup (A4: "
+           + (", ".join(f"{m} ×{v:.2f}" for m, v in sorted(speedups.items())) or "not measured")
+           + "; unmeasured models ×1).\n",
            "| scenario | runs | GPU-h | wall 4 GPUs (days) | wall 8 GPUs (days) | fits on 4? | top cost cells (share) |",
            "|---|---|---|---|---|---|---|"]
     breakdowns = []
@@ -178,10 +216,19 @@ def main() -> None:
         if len(missing):
             top += f"; no data: {', '.join(missing.model + '/' + missing.method)}"
         n_runs = (len(sc["models"]) * len(sc["methods"]) * len(sc["budgets"]) * sc["n_datasets"]
-                  * sc["n_hp_trials"] * sc["n_seeds"])
-        w = {g: gpu_h / (g * cfg["packing"] * sc.get("sharing_speedup", 1.0)) / 24 for g in (4, 8)}
-        out.append(f"| {name} | {n_runs:,} | {gpu_h:,.0f} | {w[4]:.1f} | {w[8]:.1f} | "
-                   f"{'yes' if w[4] <= days else 'NO'} | {top} |")
+                  * runs_per_cell(sc))
+        packed_h = float((br.gpu_h / br.model.map(lambda m: speedups.get(m, 1.0))).sum())
+        w = {g: gpu_h / (g * cfg["packing"]) / 24 for g in (4, 8)}
+        wp = {g: packed_h / (g * cfg["packing"]) / 24 for g in (4, 8)}
+        out.append(f"| {name} | {n_runs:,} | {gpu_h:,.0f} | {w[4]:.1f} / {wp[4]:.1f} | {w[8]:.1f} / {wp[8]:.1f} | "
+                   f"{'yes' if w[4] <= days else ('with packing' if wp[4] <= days else 'NO')} | {top} |")
+        if sc.get("offloaded_models"):
+            off = {**cfg["run_defaults"], **sc, "models": sc["offloaded_models"]}
+            ob = scenario_cost(off, fits).dropna()
+            out.append(f"| ↳ moved off the A5000s: {', '.join(sc['offloaded_models'])} | "
+                       f"{len(sc['offloaded_models']) * len(sc['methods']) * len(sc['budgets']) * sc['n_datasets'] * runs_per_cell(sc):,} | "
+                       f"{ob.gpu_h.sum():,.0f} A5000-equivalent | | | | per model: "
+                       + ", ".join(f"{m} {v:,.0f}" for m, v in ob.groupby('model').gpu_h.sum().sort_values(ascending=False).items()) + " |")
         breakdowns.append(br.assign(scenario=name, share=share))
     first = breakdowns[0]
     out += ["", f"Per-(model, method) GPU-h in `{first.scenario.iloc[0]}`:", "",

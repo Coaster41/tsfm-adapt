@@ -1,0 +1,14 @@
+# A5: eval cadence. every 50 / patience 5 (250-step window) vs every 25 / patience 6 (150-step
+# window, 2x eval cost) on the round-2 Phase B datasets, 4 matched-tier models x 3 methods,
+# budget 4096 (min_pool 0: hospital is small), LR = grid centre, seed 0.
+models: [chronos2-28m, toto2-22m, timestral-28m, moirai2-11m]
+methods: [head, lora, full]
+datasets:
+  - {name: m4_hourly, term: short, context_length: 512}
+  - {name: ett1/15T, term: medium, context_length: 2048}
+  - {name: hospital, term: short, context_length: 64}
+  - {name: us_births/D, term: short, context_length: 1024}
+cadences:
+  - {eval_every: 50, patience: 5}
+  - {eval_every: 25, patience: 6}
+budget: 4096

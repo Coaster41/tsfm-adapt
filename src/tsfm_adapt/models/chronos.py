@@ -139,6 +139,17 @@ class Chronos3Adapter(_ChronosAdapter):
         return prediction
 
     def forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
+        if self.module.training:
+            # SDPA with attention dropout: the fused (efficient/flash) backward is not
+            # deterministic on GPU (same-seed runs differed by up to 4% MASE). The math kernel
+            # is exact (rel. diff 0.0 after 30 steps) at +9-16% step time, +15% memory.
+            from torch.nn.attention import SDPBackend, sdpa_kernel
+
+            with sdpa_kernel([SDPBackend.MATH]):
+                return self._forward(context, horizon)
+        return self._forward(context, horizon)
+
+    def _forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         context = context[:, -self.module.chronos_config.context_length :]
         prediction = self._upsampled(context, horizon)
         floored_at_zero = context.nan_to_num(nan=torch.inf).amin(dim=-1) == 0

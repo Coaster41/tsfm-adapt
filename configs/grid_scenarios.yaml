@@ -1,40 +1,39 @@
-# Phase C grid scenarios (scripts/estimate_grid_cost.py).
+# Round-3 grid scenarios (scripts/estimate_grid_cost.py). Round-2 scenarios: grid_scenarios_r2.yaml.
 start: "2026-12-14"        # earliest realistic start of the main grid
 deadline: "2027-01-08"     # experiments done
 packing: 0.85              # fraction of GPU time doing useful work (queue gaps, stragglers)
 batch_size: 32
 max_steps: 2000
-# Per-run evaluation and overhead (same protocol as Phase B).
+packing_results: results/r3/packing/rows.jsonl   # A4: measured k-runs-per-GPU speedups
 run_defaults:
   val_windows: 512      # validation windows per eval pass
   test_windows: 1000    # test windows scored once per FT run
-  run_overhead_s: 5     # model load + loader startup + weight copies (uncontended Phase B worker)
+  run_overhead_s: 5     # model load + loader startup + weight copies
+  min_run_steps: 300    # round-3 loop: never stops before 300 steps
 # Assumed mix of the paper's datasets over (context, horizon); fractions sum to 1.
-# short ~ GIFT short-term (H<=48), medium ~ medium-term (H~480), long ~ long-term (H~720).
 default_mix: &mix
   - {name: short, context_length: 512, horizon: 48, fraction: 0.6}
   - {name: medium, context_length: 2048, horizon: 480, fraction: 0.25}
   - {name: long, context_length: 4096, horizon: 720, fraction: 0.15}
+# Round-3 protocol: 25 datasets x 4 nested budgets (32768 capped at the pool; costed uncapped)
+# x 3 methods x 5 runs per cell (3 LRs at seed 0, then 2 seeds at the selected LR).
 base: &base
   n_datasets: 25
-  budgets: [64, 512, 4096, 16384]
+  budgets: [64, 512, 4096, 32768]
   methods: [head, lora, full]
+  runs_per_cell: 5
   dataset_mix: *mix
-six_models: &six [moirai2-11m, chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m]
-five_models: &five [chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m]  # six minus Moirai-2
-eight_models: &eight [moirai2-11m, chronos2-120m, chronos3-46m, timesfm25-200m, toto2-22m, timestral-28m, tirex2-83m, timesfm3-331m]
+all18: &all18 [chronos2-28m, chronos3-25m, toto2-22m, timestral-28m, moirai2-11m, flowstate-r1.1, kairos-23m,
+               timestral-5m, timestral-123m, timestral-209m, chronos3-46m, chronos3-156m,
+               toto2-4m, toto2-313m, chronos2-120m, timesfm25-200m, timesfm3-331m, tirex2-83m]
+# A5000 remainder when the large tier (>= 150M) and TiRex-2 run on separate hardware
+a5000_rest: &rest [chronos2-28m, chronos3-25m, toto2-22m, timestral-28m, moirai2-11m, flowstate-r1.1, kairos-23m,
+                   timestral-5m, timestral-123m, chronos3-46m, toto2-4m, chronos2-120m]
+offloaded: &off [chronos3-156m, timestral-209m, toto2-313m, timesfm25-200m, timesfm3-331m, tirex2-83m]
 scenarios:
-  6m_hp3_seed3: {<<: *base, models: *six, n_hp_trials: 3, n_seeds: 3}
-  6m_hp3_seed5: {<<: *base, models: *six, n_hp_trials: 3, n_seeds: 5}
-  6m_hp5_seed3: {<<: *base, models: *six, n_hp_trials: 5, n_seeds: 3}
-  6m_hp5_seed5: {<<: *base, models: *six, n_hp_trials: 5, n_seeds: 5}
-  6m_hp3_seed3_shortonly:
+  r3_all18_a5000: {<<: *base, models: *all18}
+  r3_split_a5000_rest: {<<: *base, models: *rest, offloaded_models: *off}
+  r3_all18_shortonly:
     <<: *base
-    models: *six
-    n_hp_trials: 3
-    n_seeds: 3
+    models: *all18
     dataset_mix: [{name: short, context_length: 512, horizon: 48, fraction: 1.0}]
-  6m_hp3_seed3_nofull: {<<: *base, models: *six, methods: [head, lora], n_hp_trials: 3, n_seeds: 3}
-  5m_nomoirai_hp3_seed5: {<<: *base, models: *five, n_hp_trials: 3, n_seeds: 5}
-  5m_nomoirai_hp5_seed5: {<<: *base, models: *five, n_hp_trials: 5, n_seeds: 5}
-  8m_hp3_seed3: {<<: *base, models: *eight, n_hp_trials: 3, n_seeds: 3}

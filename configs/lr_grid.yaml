@@ -1,572 +1,572 @@
-_rule: lr_div from LR range test (m4_hourly short, ctx 512, 4096 nested windows, batch 32, AdamW, 140 steps 1e-6->10 exponential, diverge = loss non-finite or EMA(0.9) > 1.5x min EMA); centre = lr_div/10;
+_rule: lr_div from LR range test (m4_hourly short, ctx 512, 4096 nested windows, batch 32, AdamW, 140 steps 1e-6->10 exponential, diverge = loss non-finite or EMA(0.9) > 1.5x min EMA); centre = lr_div/100;
   grid = centre x {1/4, 1, 4}
 _source: results/r3/lrrange/rows
 chronos2-120m:
   full:
     lr_div: 0.000742
-    centre: 7.42e-05
+    centre: 7.42e-06
     grid:
-    - 1.86e-05
-    - 7.42e-05
-    - 0.000297
+    - 1.86e-06
+    - 7.42e-06
+    - 2.97e-05
     diverged_in_sweep: true
     div_step: 57
     lr_minloss: 1.82e-05
   head:
     lr_div: 0.0135
-    centre: 0.00135
+    centre: 0.000135
     grid:
-    - 0.000337
-    - 0.00135
-    - 0.00539
+    - 3.37e-05
+    - 0.000135
+    - 0.000539
     diverged_in_sweep: true
     div_step: 82
     lr_minloss: 1.28e-05
   lora:
     lr_div: 0.00755
-    centre: 0.000755
+    centre: 7.55e-05
     grid:
-    - 0.000189
-    - 0.000755
-    - 0.00302
+    - 1.89e-05
+    - 7.55e-05
+    - 0.000302
     diverged_in_sweep: true
     div_step: 77
     lr_minloss: 0.00266
 chronos2-28m:
   full:
     lr_div: 0.000589
-    centre: 5.89e-05
+    centre: 5.89e-06
     grid:
-    - 1.47e-05
-    - 5.89e-05
-    - 0.000235
+    - 1.47e-06
+    - 5.89e-06
+    - 2.35e-05
     diverged_in_sweep: true
     div_step: 55
     lr_minloss: 1.82e-05
   head:
     lr_div: 0.00847
-    centre: 0.000847
+    centre: 8.47e-05
     grid:
-    - 0.000212
-    - 0.000847
-    - 0.00339
+    - 2.12e-05
+    - 8.47e-05
+    - 0.000339
     diverged_in_sweep: true
     div_step: 78
     lr_minloss: 5.16e-05
   lora:
     lr_div: 0.00755
-    centre: 0.000755
+    centre: 7.55e-05
     grid:
-    - 0.000189
-    - 0.000755
-    - 0.00302
+    - 1.89e-05
+    - 7.55e-05
+    - 0.000302
     diverged_in_sweep: true
     div_step: 77
     lr_minloss: 0.00266
 chronos3-156m:
   full:
     lr_div: 0.000116
-    centre: 1.16e-05
+    centre: 1.16e-06
     grid:
-    - 2.9e-06
-    - 1.16e-05
-    - 4.64e-05
+    - 2.9e-07
+    - 1.16e-06
+    - 4.64e-06
     diverged_in_sweep: true
     div_step: 41
     lr_minloss: 2.84e-06
   head:
     lr_div: 0.00133
-    centre: 0.000132
+    centre: 1.33e-05
     grid:
-    - 3.31e-05
-    - 0.000132
-    - 0.00053
+    - 3.31e-06
+    - 1.33e-05
+    - 5.3e-05
     diverged_in_sweep: true
     div_step: 62
     lr_minloss: 1.28e-05
   lora:
     lr_div: 0.00237
-    centre: 0.000237
+    centre: 2.37e-05
     grid:
-    - 5.92e-05
-    - 0.000237
-    - 0.000946
+    - 5.92e-06
+    - 2.37e-05
+    - 9.46e-05
     diverged_in_sweep: true
     div_step: 67
     lr_minloss: 0.00033
 chronos3-25m:
   full:
     lr_div: 0.00033
-    centre: 3.3e-05
+    centre: 3.3e-06
     grid:
-    - 8.24e-06
-    - 3.3e-05
-    - 0.000132
+    - 8.24e-07
+    - 3.3e-06
+    - 1.32e-05
     diverged_in_sweep: true
     div_step: 50
     lr_minloss: 1.82e-05
   head:
     lr_div: 0.00335
-    centre: 0.000335
+    centre: 3.35e-05
     grid:
-    - 8.38e-05
-    - 0.000335
-    - 0.00134
+    - 8.38e-06
+    - 3.35e-05
+    - 0.000134
     diverged_in_sweep: true
     div_step: 70
     lr_minloss: 1.82e-05
   lora:
     lr_div: 0.00423
-    centre: 0.000423
+    centre: 4.23e-05
     grid:
-    - 0.000106
-    - 0.000423
-    - 0.00169
+    - 1.06e-05
+    - 4.23e-05
+    - 0.000169
     diverged_in_sweep: true
     div_step: 72
     lr_minloss: 0.00033
 chronos3-46m:
   full:
     lr_div: 0.000207
-    centre: 2.07e-05
+    centre: 2.07e-06
     grid:
-    - 5.18e-06
-    - 2.07e-05
-    - 8.29e-05
+    - 5.18e-07
+    - 2.07e-06
+    - 8.29e-06
     diverged_in_sweep: true
     div_step: 46
     lr_minloss: 1.82e-05
   head:
     lr_div: 0.00188
-    centre: 0.000188
+    centre: 1.88e-05
     grid:
-    - 4.69e-05
-    - 0.000188
-    - 0.000751
+    - 4.69e-06
+    - 1.88e-05
+    - 7.51e-05
     diverged_in_sweep: true
     div_step: 65
     lr_minloss: 1.82e-05
   lora:
     lr_div: 0.00423
-    centre: 0.000423
+    centre: 4.23e-05
     grid:
-    - 0.000106
-    - 0.000423
-    - 0.00169
+    - 1.06e-05
+    - 4.23e-05
+    - 0.000169
     diverged_in_sweep: true
     div_step: 72
     lr_minloss: 0.00133
 flowstate-r1.1:
   full:
     lr_div: 0.00188
-    centre: 0.000188
+    centre: 1.88e-05
     grid:
-    - 4.69e-05
-    - 0.000188
-    - 0.000751
+    - 4.69e-06
+    - 1.88e-05
+    - 7.51e-05
     diverged_in_sweep: true
     div_step: 65
     lr_minloss: 5.16e-05
   head:
     lr_div: 0.0483
-    centre: 0.00483
+    centre: 0.000483
     grid:
-    - 0.00121
-    - 0.00483
-    - 0.0193
+    - 0.000121
+    - 0.000483
+    - 0.00193
     diverged_in_sweep: true
     div_step: 93
     lr_minloss: 1.44e-05
   lora:
     lr_div: 0.0135
-    centre: 0.00135
+    centre: 0.000135
     grid:
-    - 0.000337
-    - 0.00135
-    - 0.00539
+    - 3.37e-05
+    - 0.000135
+    - 0.000539
     diverged_in_sweep: true
     div_step: 82
     lr_minloss: 0.00266
 kairos-23m:
   full:
     lr_div: 0.017
-    centre: 0.0017
+    centre: 0.00017
     grid:
-    - 0.000425
-    - 0.0017
-    - 0.0068
+    - 4.25e-05
+    - 0.00017
+    - 0.00068
     diverged_in_sweep: true
     div_step: 84
     lr_minloss: 0.00266
   head:
     lr_div: 0.245
-    centre: 0.0245
+    centre: 0.00245
     grid:
-    - 0.00612
-    - 0.0245
-    - 0.0978
+    - 0.000612
+    - 0.00245
+    - 0.00978
     diverged_in_sweep: true
     div_step: 107
     lr_minloss: 0.012
   lora:
     lr_div: 0.0383
-    centre: 0.00383
+    centre: 0.000383
     grid:
-    - 0.000957
-    - 0.00383
-    - 0.0153
+    - 9.57e-05
+    - 0.000383
+    - 0.00153
     diverged_in_sweep: true
     div_step: 91
     lr_minloss: 0.012
 moirai2-11m:
   full:
     lr_div: 0.00672
-    centre: 0.000672
+    centre: 6.72e-05
     grid:
-    - 0.000168
-    - 0.000672
-    - 0.00269
+    - 1.68e-05
+    - 6.72e-05
+    - 0.000269
     diverged_in_sweep: true
     div_step: 76
     lr_minloss: 0.000164
   head:
     lr_div: 0.0303
-    centre: 0.00303
+    centre: 0.000303
     grid:
-    - 0.000758
-    - 0.00303
-    - 0.0121
+    - 7.59e-05
+    - 0.000303
+    - 0.00121
     diverged_in_sweep: true
     div_step: 89
     lr_minloss: 0.000164
   lora:
     lr_div: 0.0214
-    centre: 0.00214
+    centre: 0.000214
     grid:
-    - 0.000536
-    - 0.00214
-    - 0.00857
+    - 5.36e-05
+    - 0.000214
+    - 0.000857
     diverged_in_sweep: true
     div_step: 86
     lr_minloss: 0.00533
 nbeats:
   full:
     lr_div: 0.012
-    centre: 0.0012
+    centre: 0.00012
     grid:
-    - 0.0003
-    - 0.0012
-    - 0.0048
+    - 3.0e-05
+    - 0.00012
+    - 0.00048
     diverged_in_sweep: true
     div_step: 81
     lr_minloss: 0.00475
 timesfm25-200m:
   full:
     lr_div: 0.00335
-    centre: 0.000335
+    centre: 3.35e-05
     grid:
-    - 8.38e-05
-    - 0.000335
-    - 0.00134
+    - 8.38e-06
+    - 3.35e-05
+    - 0.000134
     diverged_in_sweep: true
     div_step: 70
     lr_minloss: 0.000164
   head:
     lr_div: 0.00672
-    centre: 0.000672
+    centre: 6.72e-05
     grid:
-    - 0.000168
-    - 0.000672
-    - 0.00269
+    - 1.68e-05
+    - 6.72e-05
+    - 0.000269
     diverged_in_sweep: true
     div_step: 76
     lr_minloss: 0.000164
   lora:
     lr_div: 0.017
-    centre: 0.0017
+    centre: 0.00017
     grid:
-    - 0.000425
-    - 0.0017
-    - 0.0068
+    - 4.25e-05
+    - 0.00017
+    - 0.00068
     diverged_in_sweep: true
     div_step: 84
     lr_minloss: 0.00266
 timesfm3-331m:
   full:
     lr_div: 0.00598
-    centre: 0.000598
+    centre: 5.98e-05
     grid:
-    - 0.00015
-    - 0.000598
-    - 0.00239
+    - 1.5e-05
+    - 5.98e-05
+    - 0.000239
     diverged_in_sweep: true
     div_step: 75
     lr_minloss: 0.000164
   head:
     lr_div: 0.0483
-    centre: 0.00483
+    centre: 0.000483
     grid:
-    - 0.00121
-    - 0.00483
-    - 0.0193
+    - 0.000121
+    - 0.000483
+    - 0.00193
     diverged_in_sweep: true
     div_step: 93
     lr_minloss: 0.00533
   lora:
     lr_div: 0.0241
-    centre: 0.00241
+    centre: 0.000241
     grid:
-    - 0.000602
-    - 0.00241
-    - 0.00962
+    - 6.02e-05
+    - 0.000241
+    - 0.000962
     diverged_in_sweep: true
     div_step: 87
     lr_minloss: 0.00533
 timestral-123m:
   full:
     lr_div: 0.00672
-    centre: 0.000672
+    centre: 6.72e-05
     grid:
-    - 0.000168
-    - 0.000672
-    - 0.00269
+    - 1.68e-05
+    - 6.72e-05
+    - 0.000269
     diverged_in_sweep: true
     div_step: 76
     lr_minloss: 2.84e-06
   head:
     lr_div: 0.0151
-    centre: 0.00151
+    centre: 0.000151
     grid:
-    - 0.000378
-    - 0.00151
-    - 0.00605
+    - 3.78e-05
+    - 0.000151
+    - 0.000605
     diverged_in_sweep: true
     div_step: 83
     lr_minloss: 2.84e-06
   lora:
     lr_div: 0.0214
-    centre: 0.00214
+    centre: 0.000214
     grid:
-    - 0.000536
-    - 0.00214
-    - 0.00857
+    - 5.36e-05
+    - 0.000214
+    - 0.000857
     diverged_in_sweep: true
     div_step: 86
     lr_minloss: 0.00266
 timestral-209m:
   full:
     lr_div: 0.00672
-    centre: 0.000672
+    centre: 6.72e-05
     grid:
-    - 0.000168
-    - 0.000672
-    - 0.00269
+    - 1.68e-05
+    - 6.72e-05
+    - 0.000269
     diverged_in_sweep: true
     div_step: 76
     lr_minloss: 0.00033
   head:
     lr_div: 0.0135
-    centre: 0.00135
+    centre: 0.000135
     grid:
-    - 0.000337
-    - 0.00135
-    - 0.00539
+    - 3.37e-05
+    - 0.000135
+    - 0.000539
     diverged_in_sweep: true
     div_step: 82
     lr_minloss: 2.84e-06
   lora:
     lr_div: 0.0214
-    centre: 0.00214
+    centre: 0.000214
     grid:
-    - 0.000536
-    - 0.00214
-    - 0.00857
+    - 5.36e-05
+    - 0.000214
+    - 0.000857
     diverged_in_sweep: true
     div_step: 86
     lr_minloss: 0.00266
 timestral-28m:
   full:
     lr_div: 0.00951
-    centre: 0.000951
+    centre: 9.51e-05
     grid:
-    - 0.000238
-    - 0.000951
-    - 0.00381
+    - 2.38e-05
+    - 9.51e-05
+    - 0.000381
     diverged_in_sweep: true
     div_step: 79
     lr_minloss: 2.84e-06
   head:
     lr_div: 0.0241
-    centre: 0.00241
+    centre: 0.000241
     grid:
-    - 0.000602
-    - 0.00241
-    - 0.00962
+    - 6.02e-05
+    - 0.000241
+    - 0.000962
     diverged_in_sweep: true
     div_step: 87
     lr_minloss: 2.84e-06
   lora:
     lr_div: 0.027
-    centre: 0.0027
+    centre: 0.00027
     grid:
-    - 0.000675
-    - 0.0027
-    - 0.0108
+    - 6.76e-05
+    - 0.00027
+    - 0.00108
     diverged_in_sweep: true
     div_step: 88
     lr_minloss: 0.00266
 timestral-5m:
   full:
     lr_div: 0.0214
-    centre: 0.00214
+    centre: 0.000214
     grid:
-    - 0.000536
-    - 0.00214
-    - 0.00857
+    - 5.36e-05
+    - 0.000214
+    - 0.000857
     diverged_in_sweep: true
     div_step: 86
     lr_minloss: 0.00033
   head:
     lr_div: 0.0383
-    centre: 0.00383
+    centre: 0.000383
     grid:
-    - 0.000957
-    - 0.00383
-    - 0.0153
+    - 9.57e-05
+    - 0.000383
+    - 0.00153
     diverged_in_sweep: true
     div_step: 91
     lr_minloss: 0.012
   lora:
     lr_div: 0.027
-    centre: 0.0027
+    centre: 0.00027
     grid:
-    - 0.000675
-    - 0.0027
-    - 0.0108
+    - 6.76e-05
+    - 0.00027
+    - 0.00108
     diverged_in_sweep: true
     div_step: 88
     lr_minloss: 0.012
 tirex2-83m:
   full:
     lr_div: 0.0135
-    centre: 0.00135
+    centre: 0.000135
     grid:
-    - 0.000337
-    - 0.00135
-    - 0.00539
+    - 3.37e-05
+    - 0.000135
+    - 0.000539
     diverged_in_sweep: true
     div_step: 82
     lr_minloss: 5.16e-05
   head:
     lr_div: 0.0303
-    centre: 0.00303
+    centre: 0.000303
     grid:
-    - 0.000758
-    - 0.00303
-    - 0.0121
+    - 7.59e-05
+    - 0.000303
+    - 0.00121
     diverged_in_sweep: true
     div_step: 89
     lr_minloss: 0.012
   lora:
     lr_div: 0.0341
-    centre: 0.00341
+    centre: 0.000341
     grid:
-    - 0.000852
-    - 0.00341
-    - 0.0136
+    - 8.52e-05
+    - 0.000341
+    - 0.00136
     diverged_in_sweep: true
     div_step: 90
     lr_minloss: 0.012
 toto2-22m:
   full:
     lr_div: 0.0967
-    centre: 0.00967
+    centre: 0.000967
     grid:
-    - 0.00242
-    - 0.00967
-    - 0.0387
+    - 0.000242
+    - 0.000967
+    - 0.00387
     diverged_in_sweep: true
     div_step: 99
     lr_minloss: 0.0241
   head:
     lr_div: 0.876
-    centre: 0.0876
+    centre: 0.00876
     grid:
-    - 0.0219
-    - 0.0876
-    - 0.35
+    - 0.00219
+    - 0.00876
+    - 0.035
     diverged_in_sweep: true
     div_step: 118
     lr_minloss: 0.0241
   lora:
     lr_div: 0.0483
-    centre: 0.00483
+    centre: 0.000483
     grid:
-    - 0.00121
-    - 0.00483
-    - 0.0193
+    - 0.000121
+    - 0.000483
+    - 0.00193
     diverged_in_sweep: true
     div_step: 93
     lr_minloss: 0.012
 toto2-313m:
   full:
     lr_div: 0.109
-    centre: 0.0109
+    centre: 0.00109
     grid:
-    - 0.00271
-    - 0.0109
-    - 0.0434
+    - 0.000271
+    - 0.00109
+    - 0.00434
     diverged_in_sweep: true
     div_step: 100
     lr_minloss: 0.0241
   head:
     lr_div: 0.78
-    centre: 0.078
+    centre: 0.0078
     grid:
-    - 0.0195
-    - 0.078
-    - 0.312
+    - 0.00195
+    - 0.0078
+    - 0.0312
     diverged_in_sweep: true
     div_step: 117
     lr_minloss: 0.0241
   lora:
     lr_div: 0.0303
-    centre: 0.00303
+    centre: 0.000303
     grid:
-    - 0.000758
-    - 0.00303
-    - 0.0121
+    - 7.59e-05
+    - 0.000303
+    - 0.00121
     diverged_in_sweep: true
     div_step: 89
     lr_minloss: 0.00533
 toto2-4m:
   full:
     lr_div: 0.218
-    centre: 0.0218
+    centre: 0.00218
     grid:
-    - 0.00545
-    - 0.0218
-    - 0.0871
+    - 0.000544
+    - 0.00218
+    - 0.00871
     diverged_in_sweep: true
     div_step: 106
     lr_minloss: 0.0241
   head:
     lr_div: 1.39
-    centre: 0.139
+    centre: 0.0139
     grid:
-    - 0.0348
-    - 0.139
-    - 0.557
+    - 0.00348
+    - 0.0139
+    - 0.0557
     diverged_in_sweep: true
     div_step: 122
     lr_minloss: 0.0241
   lora:
     lr_div: 0.0767
-    centre: 0.00767
+    centre: 0.000767
     grid:
-    - 0.00192
-    - 0.00767
-    - 0.0307
+    - 0.000192
+    - 0.000767
+    - 0.00307
     diverged_in_sweep: true
     div_step: 97
     lr_minloss: 0.0241

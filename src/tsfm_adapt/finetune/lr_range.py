@@ -10,12 +10,14 @@ a 4x criterion fired 1-2 decades after the loss had clearly degraded; see DECISI
 
 Rule (``lr_grid``), applied identically to every (model, method):
     lr_div    = LR at the divergence step (``lr_max`` if the sweep never diverges)
-    centre    = lr_div / 10
+    centre    = lr_div / 100
     grid      = centre x {1/4, 1, 4}
-The sweep's divergence LR is where a ~100-step ramp blows up; sustained training at
-constant LR is stable only some way below it, so the centre sits one decade below and the
-top of the grid at lr_div / 2.5. The x4 spacing spans 1.2 decades. Gate C6 checks the
-rule: final val loss vs LR on a wider sweep must be U-shaped around the grid.
+The sweep's divergence LR is where a ~100-step ramp blows up. Sustained fine-tuning of a
+pretrained model is best well below it: with centre = lr_div/10 (round-3 v1), gate C6 found
+the best val loss at the sweep's lowest point (x1/16) for 42/53 (model, method) and the
+centre often worse than zero-shot, so the centre sits two decades below lr_div and the top of
+the grid at lr_div / 25. The x4 spacing spans 1.2 decades. Gate C6 checks the rule: final
+val loss vs LR on a wider sweep must be U-shaped around the grid.
 """
 
 from __future__ import annotations
@@ -32,7 +34,7 @@ from tsfm_adapt.finetune.loop import Chunker, _loader, _train_step
 from tsfm_adapt.finetune.methods import apply_method
 from tsfm_adapt.models.base import ForecastAdapter
 
-CENTRE_DIVISOR = 10.0
+CENTRE_DIVISOR = 100.0
 GRID_MULTIPLIERS = (0.25, 1.0, 4.0)
 
 
