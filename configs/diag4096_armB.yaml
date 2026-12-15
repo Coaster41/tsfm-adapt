@@ -1,0 +1,25 @@
+# diag4096 Arms B and C (amendment 2026-12-14). One model per family x {LoRA, full} on ecg, seed 0,
+# NO early stopping, 10000 steps, validation every 25 steps; patience {6, 12, 20} x cap
+# {2000, 5000, 10000} emulated offline from the validation curve. Validation-only reporting for ecg.
+#   Arm C: budget 4096, LR = Arm A's selection on the 3-point sub-grid {1/4, 1, 4} (lr_idx 1..3).
+#   Arm B: budget 32768, LR = the pilot-selected LR.
+# The sampler key uses the 5-point lr_idx, so an Arm C run replays its Arm A run's batch stream.
+models: [tirex2-83m, kairos-23m, chronos3-25m, timestral-28m, toto2-22m, chronos2-28m, moirai2-11m]
+slow_first: [tirex2-83m, kairos-23m, chronos3-25m, timestral-28m]
+methods: [lora, full]
+arms:
+  - {tag: B, dataset: {name: "custom:ecg", term: short, context_length: 512}, budget: 32768, lr_idx: pilot,
+     ft: {early_stopping: false}}
+stream_dir: results/diag4096/armB/streams
+ft:
+  max_steps: 10000
+  caps: [2000, 5000]
+  batch_size: 32
+  eval_every: 25
+  patience: 6
+  weight_decay: 0.0
+  grad_clip: 1.0
+  lora_rank: 8
+  bf16: true
+  num_workers: 0
+  eval_batch_size: 128

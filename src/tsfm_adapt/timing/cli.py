@@ -90,9 +90,11 @@ def run_arima(task: dict, cfg: dict, device: torch.device) -> list[dict]:
 
 
 from tsfm_adapt.protocol.phases import PHASES as R3_PHASES  # noqa: E402
+from tsfm_adapt.protocol.diag4096 import diag_tasks, run_diag  # noqa: E402
 
 PHASES = {
     **R3_PHASES,
+    "diag4096": (diag_tasks, run_diag),
     "micro": (micro_tasks, run_micro),
     "ft": (ft_tasks, run_ft),
     "arima": (arima_tasks, run_arima),

@@ -1,0 +1,27 @@
+# Pre-freeze diagnostic diag4096, Arm A (requested 2026-12-14; see DECISIONS.md and docs/DIAG4096_REPORT.md).
+# Budget 4096, seed 0, protocol-v5 draw key {dataset}|budget|0 and with-replacement sampler key
+# {model}|{dataset}|{method}|{budget}|{lr_idx}|{seed}|train; LR = (lr_div/100) x LR_MULTS[lr_idx],
+# LR_MULTS = (1/16, 1/4, 1, 4, 16). Loop: pilot loop except eval every 25 / patience 6 / cap 10000,
+# best-so-far snapshots at 2000 and 5000. ecg: 5 points; nar_pos: 3 points (x1/16, x16 dropped, user 2026-12-14).
+# Datasets as in the pilot (context 512, pilot val/test windows).
+models: [tirex2-83m, chronos3-156m, flowstate-r1.1, timesfm3-331m, timestral-209m, toto2-313m, kairos-23m,
+         timestral-123m, chronos3-46m, timesfm25-200m, chronos3-25m, timestral-28m, chronos2-120m, timestral-5m,
+         toto2-22m, chronos2-28m, toto2-4m, moirai2-11m]
+slow_first: [tirex2-83m, chronos3-156m, flowstate-r1.1, timesfm3-331m, timestral-209m, toto2-313m, kairos-23m]
+methods: [head, lora, full]
+arms:
+  - {tag: A, dataset: {name: "custom:ecg", term: short, context_length: 512}, budget: 4096, lr_idx: [0, 1, 2, 3, 4]}
+  - {tag: A, dataset: {name: "custom:nar_pos", term: short, context_length: 512}, budget: 4096, lr_idx: [1, 2, 3]}
+stream_dir: results/diag4096/armA/streams
+ft:
+  max_steps: 10000
+  caps: [2000, 5000]
+  batch_size: 32
+  eval_every: 25
+  patience: 6
+  weight_decay: 0.0
+  grad_clip: 1.0
+  lora_rank: 8
+  bf16: true
+  num_workers: 0
+  eval_batch_size: 128

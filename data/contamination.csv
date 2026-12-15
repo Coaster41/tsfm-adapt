@@ -1,0 +1,41 @@
+id,dataset,Chronos-Bolt,Chronos-2,Chronos-3,TimesFM-2.5,TimesFM-3,Toto-2,Timestral,TiRex-2,Moirai-1.1,Moirai-2,FlowState,t0
+1,London Smart Meters,?,Y,Y,Y,Y,N,?,Y,Y,Y,Y,Y
+2,Electricity,?,T,T,N,N,N,?,Y*,N,T,N,T?
+3,Solar,?,T,T,N,N,N,?,Y*,N,T,N,T?
+4,ETT,N,N,N,N,N,N,?,N,N,T,N,T?
+5,EWELD Load,?,N,N,N,N,N,?,N,N,N,N,N
+6,Wind Farms,?,Y,Y,S,S,N,?,Y,S,S,Y,S
+7,Pedestrian Counts,?,Y,Y,Y,Y,N,?,Y,Y,Y,Y,Y
+8,LOOP Seattle,?,N,N,N,N,N,?,N,Y,T,N,T?
+9,SZ-Taxi,?,N,N,N,N,N,?,N,Y,T,N,T?
+10,M_DENSE,?,N,N,N,N,N,?,N,Y,T,N,T?
+11,SG Carpark availability,?,N,N,N,N,N,?,N,N,N,N,N
+12,Wikipedia daily page views,?,Y,Y,S,S,N,?,Y,S,S,Y,S
+13,Bitbrains fast-storage VMs,?,N,N,N,N,N,?,N,N,T,N,T?
+14,BizITObs L2C,?,N,N,N,N,N,?,N,N,T,N,T?
+15,Azure VM CPU 2019,?,S,N,S,S,N,?,S,S,S,S,S
+16,BOOM,N,N,Y,N,N,N†,?,N,N,N,N,N
+17,M5,N,N,N,Y,N,N,?,N,Y,Y,Y,Y
+18,Favorita grocery sales,?,N,N,Y,?,N,?,Y,Y,Y,Y,Y
+19,Hierarchical Sales,?,N,N,N,N,N,?,N,Y,T,N,T?
+20,FreshRetailNet-50K,N,N,Y,N,N,N,?,N,N,N,N,N
+21,Supply Chain Customer + Location,?,N,N,N,N,N,?,N,N,N,N,N
+22,PTB-XL 12-lead ECG,?,N,N,N,N,N,?,N,N,N,N,N
+23,MIT-BIH Arrhythmia,?,N,N,N,N,N,?,N,N,N,N,N
+24,Sleep-EDF Expanded,?,N,N,N,N,N,?,N,N,N,N,N
+25,PPG-DaLiA,?,N,N,N,N,N,?,N,N,N,N,N
+26,CDC FluView ILINet,?,N,S,Y,Y,N,?,Y,Y,Y,Y,Y
+27,Jena Weather,?,N,N,N,N,N,?,N,N,T,N,T?
+28,KDD Cup 2018 air quality,?,T,T,N,N,N,?,Y*,Y,T,N,T?
+29,"Coastal temperature–salinity, IMOS moorings",?,N,N,N,N,N,?,N,N,N,N,N
+30,"Current velocity, IMOS moorings",?,N,N,N,N,N,?,N,N,N,N,N
+31,CAMELS-US streamflow,?,N,S,N,N,N,?,N,N,N,N,N
+32,Daily sunspot number,?,N,N,Y,Y,N,?,Y*,Y,Y,Y,Y
+33,Exchange Rate,N,N,S,N,N,N,?,Y*,N,Mx,N,N
+34,M4 Daily,?,T,T,N,N,N,?,Y*,Y,T,N,T?
+35,US Treasury term structure,?,N,N,N,N,N,?,N,N,N,N,N
+36,Oil prices,?,N,N,N,N,N,?,N,N,N,N,N
+37,FRED-MD,N,N,N,Y,?,N,?,Y*,Y,Y,Y,Y
+38,MetroPT-3,?,N,N,N,N,N,?,N,N,N,N,N
+39,Smart Manufacturing,?,N,N,N,N,N,?,N,N,N,N,N
+40,Tennessee Eastman Process,?,N,N,N,N,N,?,N,N,N,N,N
