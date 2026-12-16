@@ -1,0 +1,210 @@
+"""Submission commands for Coen (D6): one copy-paste ``sbatch`` line per submission or resubmission.
+
+    python -m tsfm_adapt.runner.submit make <name> --cluster denali --models a,b --time 23 --throttle 8 [...]
+    python -m tsfm_adapt.runner.submit cmd <name>          # the line for the whole array
+    python -m tsfm_adapt.runner.submit resubmit <name>     # the line naming only unfinished array indices
+    python -m tsfm_adapt.runner.submit status <name>       # per-task state from job events (NAS only)
+
+Each line is also written to jobs/<name>/{submit,resubmit-<k>}.txt. The line ends with
+``| tee -a jobs/<name>/jobids.txt`` so job IDs land on the NAS (denali-submit has no Python; it has tee).
+
+A task is **finished** when one of its end events says ``completed`` and every run outcome in it is final
+(done, skipped_done, diverged, fp32_fallback, attempts_exhausted). Anything else (no start, no end,
+sigterm/time_limit/error, a failed or not_started run) is unfinished and goes into the resubmission.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shlex
+import sys
+from pathlib import Path
+
+from tsfm_adapt.contracts import status as st
+from tsfm_adapt.runner import bundles as bd
+from tsfm_adapt.runner import costmodel as cm
+
+FINAL_OUTCOMES = {"done", "skipped_done", "diverged", "fp32_fallback", "attempts_exhausted"}
+
+SBATCH_FLAGS = {
+    "denali": lambda v: [f"--partition={v['TSFM_SLURM_PARTITION']}", f"--qos={v['TSFM_SLURM_QOS']}",
+                         f"--account={v['TSFM_SLURM_ACCOUNT']}", f"--exclude={v['TSFM_SLURM_EXCLUDE']}",
+                         "--gres=gpu:1", f"--cpus-per-task={v['TSFM_SLURM_CPUS']}", f"--mem={v['TSFM_SLURM_MEM']}",
+                         "--requeue"],
+    "markov2": lambda v: [f"--partition={v.get('_partition') or v['TSFM_SLURM_PARTITION']}",
+                          f"--nodelist={v['TSFM_SLURM_NODELIST']}", "--gres=gpu:1", "--cpus-per-task=8", "--mem=48G",
+                          "--requeue"],
+}
+TEMPLATE = {"denali": "grid_denali.sbatch", "markov2": "grid_markov2.sbatch"}
+
+
+def hms(s: int) -> str:
+    return f"{s // 3600:02d}:{s % 3600 // 60:02d}:{s % 60:02d}"
+
+
+def array_spec(indices: list[int], throttle: int) -> str:
+    """Compact Slurm --array value: '0-9,12,15-16%4'."""
+    idx = sorted(set(indices))
+    parts, i = [], 0
+    while i < len(idx):
+        j = i
+        while j + 1 < len(idx) and idx[j + 1] == idx[j] + 1:
+            j += 1
+        parts.append(str(idx[i]) if i == j else f"{idx[i]}-{idx[j]}")
+        i = j + 1
+    return ",".join(parts) + (f"%{throttle}" if throttle else "")
+
+
+def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[int], partition: str | None = None) -> str:
+    name, cluster, rel = sub["submission"], sub["cluster"], sub["release"]
+    jobs = nas_root / "jobs" / name
+    rel_dir = nas_root / "releases" / rel
+    v = dict(settings_values, _partition=partition)
+    exports = ",".join([
+        "ALL", f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
+        f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}"])
+    args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
+            f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(indices, sub['throttle'])}",
+            f"--output={jobs}/logs/%A_%a.out", "--open-mode=append", f"--export={exports}",
+            str(rel_dir / "scripts" / "slurm" / TEMPLATE[cluster])]
+    return " ".join(shlex.quote(a) for a in args) + f" | tee -a {shlex.quote(str(jobs / 'jobids.txt'))}"
+
+
+# ------------------------------------------------------------------------------------------- state
+def task_states(nas_root: Path, sub: dict, tasks: list[dict]) -> dict[int, dict]:
+    """Per task: {'state': finished|running|ended_unfinished|not_started, 'events': n, 'runs': {...}}."""
+    root = nas_root / "status" / "jobs" / sub["cluster"]
+    by_task: dict[int, list[dict]] = {t["task"]: [] for t in tasks}
+    if root.exists():
+        for jd in root.iterdir():
+            for p in jd.glob("*.json"):
+                ev = st.read_json_tolerant(p)
+                if ev and ev.get("submission") == sub["submission"] and str(ev.get("bundle", "")) != "":
+                    try:
+                        by_task.setdefault(int(ev["bundle"]), []).append(ev)
+                    except ValueError:
+                        pass
+    out = {}
+    for t, evs in by_task.items():
+        ends = [e for e in evs if e["event"] == "end"]
+        starts = [e for e in evs if e["event"] == "start"]
+        done = any(e.get("exit_reason") == "completed" and e.get("runs") and
+                   all(o in FINAL_OUTCOMES for o in e["runs"].values()) for e in ends)
+        started_keys = {(e["job_key"], e["restart_count"]) for e in starts}
+        ended_keys = {(e["job_key"], e["restart_count"]) for e in ends}
+        if done:
+            s = "finished"
+        elif started_keys - ended_keys:
+            s = "running"
+        elif ends:
+            s = "ended_unfinished"
+        else:
+            s = "not_started"
+        runs = {}
+        for e in sorted(ends, key=lambda e: e["utc"]):
+            runs.update(e.get("runs") or {})
+        out[t] = {"state": s, "events": len(evs), "runs": runs}
+    return out
+
+
+def unfinished(states: dict[int, dict], include_running: bool = False) -> list[int]:
+    bad = {"ended_unfinished", "not_started"} | ({"running"} if include_running else set())
+    return sorted(t for t, s in states.items() if s["state"] in bad)
+
+
+def _next_file(d: Path, stem: str) -> Path:
+    k = 1
+    while (d / f"{stem}-{k}.txt").exists():
+        k += 1
+    return d / f"{stem}-{k}.txt"
+
+
+def describe(sub: dict, tasks: list[dict], indices: list[int]) -> str:
+    sel = [t for t in tasks if t["task"] in set(indices)]
+    w = sum(t["worst_s"] for t in sel) / 3600
+    e = sum(t["expected_s"] for t in sel) / 3600
+    usd = sub.get("usd_per_gpu_h")
+    money = f", ≈ ${e * usd:,.0f} expected (worst ${w * usd:,.0f})" if usd else " ($/GPU-h not set)"
+    return (f"# {sub['submission']}: {len(sel)} array tasks on {sub['cluster']}, {sum(len(t['cells']) for t in sel)} cells, "
+            f"release {sub['release'][:10]}, image {sub['image']}; expected {e:,.1f} GPU-h, worst {w:,.1f} GPU-h{money}")
+
+
+def main(argv=None) -> int:
+    from tsfm_adapt.settings import get_settings, load_settings
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    mk = sp.add_parser("make")
+    mk.add_argument("name")
+    mk.add_argument("--cluster", required=True, choices=("denali", "markov2"))
+    mk.add_argument("--models", required=True)
+    mk.add_argument("--datasets", default="", help="comma list; default: every development + hold-out dataset")
+    mk.add_argument("--methods", default="head,lora,full")
+    mk.add_argument("--budgets", default="64,512,4096,32768")
+    mk.add_argument("--precision", default="bf16")
+    mk.add_argument("--time", type=float, default=23.0, help="hours (< 24 on spot.p)")
+    mk.add_argument("--throttle", type=int, default=8)
+    mk.add_argument("--release", required=True)
+    mk.add_argument("--image", default="", help="envs/<name>.sif; default envs/CURRENT")
+    mk.add_argument("--datasets-csv", default="")
+    mk.add_argument("--usd-per-gpu-h", type=float, default=None)
+    mk.add_argument("--note", default="")
+    for name in ("cmd", "resubmit", "status"):
+        p = sp.add_parser(name)
+        p.add_argument("name")
+        p.add_argument("--partition", default=None, help="markov2: datalab.p (default) or low.p")
+        p.add_argument("--include-running", action="store_true")
+    a = ap.parse_args(argv)
+
+    s = get_settings()
+    nas = s.nas
+    if a.cmd == "make":
+        cs = load_settings(a.cluster)
+        rel_dir = nas.release(a.release)
+        if not (rel_dir / "RELEASE.json").exists():
+            raise SystemExit(f"no release {rel_dir} (run scripts/slurm/release.sh)")
+        image = a.image or (nas.envs / "CURRENT").read_text().strip()
+        meta = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())
+        dcsv = Path(a.datasets_csv) if a.datasets_csv else rel_dir / "data" / "datasets.csv"
+        ds_all = cm.load_datasets(dcsv)
+        if a.datasets:
+            ds = {d: ds_all[d] for d in a.datasets.split(",")}
+        else:
+            ds = {d: i for d, i in ds_all.items() if i.role in ("development", "holdout")}
+        cells = bd.build_cells(a.models.split(","), ds, a.methods.split(","),
+                               tuple(int(b) for b in a.budgets.split(",")), a.precision)
+        tasks = bd.pack(cells, ds, a.cluster, a.time * 3600)
+        d = bd.write_submission(nas.jobs, a.name, cluster=a.cluster, tasks=tasks, release=a.release, image=image,
+                                image_sha256=meta["sha256"], time_limit_s=int(a.time * 3600), throttle=a.throttle,
+                                usd_per_gpu_h=a.usd_per_gpu_h, note=a.note)
+        sub, tl = bd.read_submission(nas.jobs, a.name)
+        line = sbatch_line(sub, nas.root, cs.values, [t["task"] for t in tl])
+        (d / "submit.txt").write_text(describe(sub, tl, [t["task"] for t in tl]) + "\n" + line + "\n")
+        print(describe(sub, tl, [t["task"] for t in tl]))
+        print(line)
+        return 0
+
+    sub, tl = bd.read_submission(nas.jobs, a.name)
+    cs = load_settings(sub["cluster"])
+    states = task_states(nas.root, sub, tl)
+    if a.cmd == "status":
+        from collections import Counter
+        print(dict(Counter(v["state"] for v in states.values())))
+        for t, v in sorted(states.items()):
+            if v["state"] != "finished":
+                print(t, v["state"], {o: n for o, n in Counter(v["runs"].values()).items()})
+        return 0
+    idx = [t["task"] for t in tl] if a.cmd == "cmd" else unfinished(states, a.include_running)
+    if not idx:
+        print(f"# {a.name}: nothing to resubmit ({sum(v['state'] == 'running' for v in states.values())} running)")
+        return 0
+    line = sbatch_line(sub, nas.root, cs.values, idx, a.partition)
+    text = describe(sub, tl, idx) + "\n" + line + "\n"
+    if a.cmd == "resubmit":
+        _next_file(nas.jobs / a.name, "resubmit").write_text(text)
+    print(text, end="")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

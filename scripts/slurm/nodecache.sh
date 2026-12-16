@@ -19,12 +19,12 @@
 # - purge-safe: READY is never trusted alone. Each use re-checks every MANIFEST entry exists with its size
 #   (one stat per file); a mismatch refills. Every file is touched on use (30-day-idle purge on Denali).
 # - bounded: before a fill, evict least-recently-used READY entries (lock free, not the one being filled)
-#   until free space >= need + reserve and total <= TSFM_CACHE_MAX_GB.
+#   until free space >= need + reserve and total <= TSFM_CACHE_MAX_GB (or _BYTES).
 set -euo pipefail
 : "${CACHE_ROOT:?CACHE_ROOT not set (source configs/cluster/<cluster>.env)}"
 LOCK_WAIT=${TSFM_CACHE_LOCK_WAIT:-3600}
-MAX_GB=${TSFM_CACHE_MAX_GB:-2000}
-RESERVE_GB=${TSFM_CACHE_RESERVE_GB:-50}
+MAX_BYTES=${TSFM_CACHE_MAX_BYTES:-$(( ${TSFM_CACHE_MAX_GB:-2000} * 1024**3 ))}
+RESERVE_BYTES=${TSFM_CACHE_RESERVE_BYTES:-$(( ${TSFM_CACHE_RESERVE_GB:-50} * 1024**3 ))}
 log() { echo "[nodecache $(date -u +%T)] $*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
 
@@ -62,7 +62,7 @@ ensure_space() {  # need_bytes current_entry
   while :; do
     avail=$(df -B1 --output=avail "$CACHE_ROOT" | tail -1)
     used=$(du -sb --exclude=locks "$CACHE_ROOT" 2>/dev/null | cut -f1)
-    if (( avail >= need + RESERVE_GB * 1024**3 )) && (( used + need <= MAX_GB * 1024**3 )); then return 0; fi
+    if (( avail >= need + RESERVE_BYTES )) && (( used + need <= MAX_BYTES )); then return 0; fi
     cand=""
     while read -r _ r; do
       local e; e=$(dirname "$r")
