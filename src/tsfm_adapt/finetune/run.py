@@ -344,6 +344,11 @@ def execute_run(spec: RunSpec, ctx: ExecContext) -> RunOutcome:
         return RunOutcome(spec.run_id, oc, rec)
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
+        t = locals().get("tmp")
+        if t is not None and Path(t).exists():  # no partial temp dirs left behind (a retry starts from step 0)
+            import shutil
+
+            shutil.rmtree(t, ignore_errors=True)
         return RunOutcome(spec.run_id, "failed", None, f"{type(e).__name__}: {e}"[:1000])
     finally:
         if torch.cuda.is_available():

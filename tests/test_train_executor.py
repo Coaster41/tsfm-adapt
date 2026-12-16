@@ -355,6 +355,7 @@ def test_failed_run_leaves_cell_incomplete(env, monkeypatch):
     monkeypatch.setattr(P, "lr_centre", lambda m, k: (_ for _ in ()).throw(KeyError("no lr")))
     res = execute_cell(rs.CellSpec("toy-1m", "toy", "lora", 64), env)
     assert res.status == "incomplete" and "failed" in res.runs.values() and res.errors
+    assert not list(env.results_root.rglob("*.tmp-*"))  # failed runs leave no temp dirs
 
 
 def test_attempts_exhausted(env):
@@ -408,3 +409,17 @@ def test_d14_checkpoints_behind_flag(env, monkeypatch, tmp_path):
     d = out.run_dir(env.results_root, spec)
     assert sorted(p.name for p in (d / "ckpts").iterdir()) == ["step25.safetensors", "step50.safetensors"]
     assert "ckpts/step25.safetensors" in out.read_done(d)["outputs"]
+
+
+def test_oom_fails_run_without_adapting_or_leftovers(env, monkeypatch):
+    import tsfm_adapt.finetune.run as run_mod
+
+    def boom(*a, **k):
+        raise torch.OutOfMemoryError("CUDA out of memory (simulated)")
+
+    monkeypatch.setattr(run_mod, "train_loop", boom)
+    spec = rs.CellSpec("toy-1m", "toy", "full", 64).sweep_runs()[0]
+    o = run_mod.execute_run(spec, env)
+    assert o.outcome == "failed" and "out of memory" in o.error
+    assert not out.run_dir(env.results_root, spec).exists() and not list(env.results_root.rglob("*.tmp-*"))
+    assert (env.status_root / "attempts" / spec.run_id / "attempt-1.json").exists()  # the attempt counts
