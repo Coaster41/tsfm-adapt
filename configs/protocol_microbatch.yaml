@@ -1,0 +1,6 @@
+# §5.2: fixed micro-batch per (model, method, C); OOM fails the run, nothing adapts.
+# train = micro-batch (divides 32; gradient accumulation below 32); eval = validation/forecast batch.
+# Keys per model: 'all', a method ('head'|'lora'|'full'|'zs'), or '<method>@<C>' (C = 512|2048).
+# To be filled from infra's C5 timing table (Pro 6000) and the A5000 Phase A peaks before the freeze.
+default: {train: 32, eval: 128}
+models: {}
