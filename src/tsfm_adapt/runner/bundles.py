@@ -61,8 +61,10 @@ def priority(c: CellSpec) -> tuple:
 
 
 def pack(cells: list[CellSpec], datasets: dict[str, cm.DatasetInfo], cluster: str, time_limit_s: float,
-         frac: float = CAPACITY_FRAC) -> list[Task]:
-    cap = frac * time_limit_s
+         frac: float = CAPACITY_FRAC, slowdown: float = 1.0) -> list[Task]:
+    """slowdown: wall-time factor of one task when ``pack`` tasks share a GPU (GPU packing, markov-2);
+    a task's worst case times the slowdown must fit in frac x time limit."""
+    cap = frac * time_limit_s / slowdown
     by_model: dict[str, list[CellSpec]] = {}
     for c in cells:
         by_model.setdefault(c.model, []).append(c)
@@ -86,7 +88,7 @@ def pack(cells: list[CellSpec], datasets: dict[str, cm.DatasetInfo], cluster: st
                 extra = zs[c.dataset]
                 if t.worst_s + w + extra > cap:
                     raise ValueError(f"{c.cell_id}: worst case {(w + extra) / 3600:.1f} h alone exceeds "
-                                     f"{frac} x {time_limit_s / 3600:.1f} h; raise --time")
+                                     f"{frac} x {time_limit_s / 3600:.1f} h; raise --time" + (f" (packing slowdown {slowdown:g})" if slowdown != 1 else ""))
             t.cells.append(c)
             t.worst_s += w + extra
             t.expected_s += e + extra
@@ -100,14 +102,19 @@ def pack(cells: list[CellSpec], datasets: dict[str, cm.DatasetInfo], cluster: st
 
 def write_submission(jobs_root: Path, name: str, *, cluster: str, tasks: list[Task], release: str, image: str,
                      image_sha256: str, time_limit_s: int, throttle: int, usd_per_gpu_h: float | None,
-                     note: str = "") -> Path:
+                     note: str = "", pack: int = 1, pack_slowdown: float = 1.0) -> Path:
+    """pack > 1: array element e runs tasks e*pack .. e*pack+pack-1 as separate runner processes on one GPU
+    (markov-2 GPU packing); GPU-hours are then task seconds x slowdown / pack."""
     d = Path(jobs_root) / name
     if (d / "submission.json").exists():
         raise FileExistsError(f"{d} exists; submissions are immutable (resubmit instead)")
     (d / "logs").mkdir(parents=True, exist_ok=True)
     (d / "followups").mkdir(exist_ok=True)
-    worst_h = sum(t.worst_s for t in tasks) / 3600
-    exp_h = sum(t.expected_s for t in tasks) / 3600
+    if pack < 1 or pack_slowdown < 1:
+        raise ValueError("pack >= 1 and pack_slowdown >= 1")
+    g = pack_slowdown / pack  # GPU-seconds per task-second
+    worst_h = sum(t.worst_s for t in tasks) / 3600 * g
+    exp_h = sum(t.expected_s for t in tasks) / 3600 * g
     sub = {
         "submission": name, "cluster": cluster, "release": release, "image": image, "image_sha256": image_sha256,
         "time_limit_s": int(time_limit_s), "throttle": int(throttle), "n_tasks": len(tasks),
@@ -116,6 +123,7 @@ def write_submission(jobs_root: Path, name: str, *, cluster: str, tasks: list[Ta
         "usd_per_gpu_h": usd_per_gpu_h,
         "usd_expected": None if usd_per_gpu_h is None else round(exp_h * usd_per_gpu_h, 2),
         "cluster_speed": cm.CLUSTER_SPEED[cluster], "note": note,
+        "pack": int(pack), "pack_slowdown": float(pack_slowdown), "n_elements": -(-len(tasks) // int(pack)),
     }
     _atomic_json(d / "tasks.json", [t.to_dict() for t in tasks])
     _atomic_json(d / "submission.json", sub)  # last: its presence means the submission is complete

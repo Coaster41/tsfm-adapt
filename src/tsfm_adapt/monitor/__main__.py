@@ -5,7 +5,8 @@
 
 Run ``poll`` every 10-15 min from the lead session (e.g. ``/loop 15m``) and send each printed alert as a
 push notification (it carries the copy-paste fix). Run ``report`` once a day and push its first lines.
-Options: --usd-per-gpu-h (default $TSFM_DENALI_USD_PER_GPU_H, else the submissions' value),
+Options: --usd-per-gpu-h (default $TSFM_DENALI_USD_PER_GPU_H, else TSFM_USD_PER_GPU_H in configs/cluster/denali.env,
+$0.62 on spot.p),
 --budget-usd (2000), --storage-remaining-tb (A7 estimate of outputs still to be written).
 """
 
@@ -20,7 +21,7 @@ from tsfm_adapt.monitor.core import BUDGET_USD, Monitor
 
 
 def main(argv=None) -> int:
-    from tsfm_adapt.settings import get_settings
+    from tsfm_adapt.settings import get_settings, load_settings
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=("poll", "report"))
     ap.add_argument("--usd-per-gpu-h", type=float, default=None)
@@ -30,8 +31,8 @@ def main(argv=None) -> int:
     ap.add_argument("--spend-clusters", default="denali", help="billed clusters (tests: denali,markov2)")
     a = ap.parse_args(argv)
     s = get_settings()
-    usd = a.usd_per_gpu_h or (float(os.environ["TSFM_DENALI_USD_PER_GPU_H"])
-                              if os.environ.get("TSFM_DENALI_USD_PER_GPU_H") else None)
+    rate = os.environ.get("TSFM_DENALI_USD_PER_GPU_H") or load_settings("denali").get("TSFM_USD_PER_GPU_H")
+    usd = a.usd_per_gpu_h or (float(rate) if rate else None)
     mon = Monitor(s.nas.root, usd_per_gpu_h=usd, budget_usd=a.budget_usd,
                   local_disks=tuple(p for p in (s.local_scratch.parent, s.repo) if p.exists()),
                   storage_remaining_bytes=a.storage_remaining_tb * 1e12,

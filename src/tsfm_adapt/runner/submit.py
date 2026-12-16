@@ -34,10 +34,17 @@ SBATCH_FLAGS = {
                          f"--account={v['TSFM_SLURM_ACCOUNT']}", f"--exclude={v['TSFM_SLURM_EXCLUDE']}",
                          "--gres=gpu:1", f"--cpus-per-task={v['TSFM_SLURM_CPUS']}", f"--mem={v['TSFM_SLURM_MEM']}",
                          "--requeue"],
+    # packed (k runner processes on one GPU): 4 CPUs and 24 GB host memory per process, at least 8 / 48G
     "markov2": lambda v: [f"--partition={v.get('_partition') or v['TSFM_SLURM_PARTITION']}",
-                          f"--nodelist={v['TSFM_SLURM_NODELIST']}", "--gres=gpu:1", "--cpus-per-task=8", "--mem=48G",
+                          f"--nodelist={v['TSFM_SLURM_NODELIST']}", "--gres=gpu:1",
+                          f"--cpus-per-task={max(8, 4 * v.get('_pack', 1))}", f"--mem={max(48, 24 * v.get('_pack', 1))}G",
                           "--requeue"],
 }
+# Per-task wall-time factor with k runner processes on one A5000, used to size tasks against the time limit.
+# Measured 12-16 by scripts/slurm/pack_check.py (runner/tables/pack_check_a5000.json: chronos2-28m, toto2-22m,
+# chronos2-120m; full + LoRA, batch 32): worst training slowdown 1.12 / 1.45 / 2.00 at k = 2 / 3 / 4
+# (chronos2-120m), with margin. Bit-identical to one process alone at every k. Unmeasured k falls back to k.
+PACK_SLOWDOWN: dict[int, float] = {1: 1.0, 2: 1.25, 3: 1.6, 4: 2.2}
 TEMPLATE = {"denali": "grid_denali.sbatch", "markov2": "grid_markov2.sbatch"}
 
 
@@ -58,16 +65,25 @@ def array_spec(indices: list[int], throttle: int) -> str:
     return ",".join(parts) + (f"%{throttle}" if throttle else "")
 
 
+def elements(sub: dict, task_indices: list[int]) -> list[int]:
+    """Array elements that run these tasks (pack > 1: element e runs tasks e*pack .. e*pack+pack-1)."""
+    k = int(sub.get("pack", 1))
+    return sorted({int(t) // k for t in task_indices})
+
+
 def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[int], partition: str | None = None) -> str:
+    """indices are task indices; the --array value names the elements that run them."""
     name, cluster, rel = sub["submission"], sub["cluster"], sub["release"]
     jobs = nas_root / "jobs" / name
     rel_dir = nas_root / "releases" / rel
-    v = dict(settings_values, _partition=partition)
+    k = int(sub.get("pack", 1))
+    v = dict(settings_values, _partition=partition, _pack=k)
     exports = ",".join([
         "ALL", f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
-        f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}"])
+        f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}",
+        f"TSFM_PACK={k}"])
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
-            f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(indices, sub['throttle'])}",
+            f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(elements(sub, indices), sub['throttle'])}",
             f"--output={jobs}/logs/%A_%a.out", "--open-mode=append", f"--export={exports}",
             str(rel_dir / "scripts" / "slurm" / TEMPLATE[cluster])]
     return " ".join(shlex.quote(a) for a in args) + f" | tee -a {shlex.quote(str(jobs / 'jobids.txt'))}"
@@ -123,12 +139,17 @@ def _next_file(d: Path, stem: str) -> Path:
 
 
 def describe(sub: dict, tasks: list[dict], indices: list[int]) -> str:
+    k = int(sub.get("pack", 1))
+    if k > 1:  # an element reruns all its slots (finished runs are skipped by their DONE)
+        indices = [t for e in elements(sub, indices) for t in range(e * k, e * k + k)]
     sel = [t for t in tasks if t["task"] in set(indices)]
-    w = sum(t["worst_s"] for t in sel) / 3600
-    e = sum(t["expected_s"] for t in sel) / 3600
+    g = float(sub.get("pack_slowdown", 1.0)) / k
+    w = sum(t["worst_s"] for t in sel) / 3600 * g
+    e = sum(t["expected_s"] for t in sel) / 3600 * g
     usd = sub.get("usd_per_gpu_h")
     money = f", ≈ ${e * usd:,.0f} expected (worst ${w * usd:,.0f})" if usd else " ($/GPU-h not set)"
-    return (f"# {sub['submission']}: {len(sel)} array tasks on {sub['cluster']}, {sum(len(t['cells']) for t in sel)} cells, "
+    packed = f" packed {k} per GPU in {len(elements(sub, indices))} elements (slowdown {sub.get('pack_slowdown', 1.0):g})," if k > 1 else ""
+    return (f"# {sub['submission']}: {len(sel)} array tasks{packed} on {sub['cluster']}, {sum(len(t['cells']) for t in sel)} cells, "
             f"release {sub['release'][:10]}, image {sub['image']}; expected {e:,.1f} GPU-h, worst {w:,.1f} GPU-h{money}")
 
 
@@ -146,7 +167,7 @@ def make_followup(nas, sub: dict, settings_values: dict) -> int:
     rel = nas.release(sub["release"])
     dcsv = rel / "data" / "datasets.csv"
     ds = cm.load_datasets(dcsv)
-    tasks = bd.pack(cells, ds, sub["cluster"], sub["time_limit_s"])
+    tasks = bd.pack(cells, ds, sub["cluster"], sub["time_limit_s"], slowdown=float(sub.get("pack_slowdown", 1.0)))
     k = 1
     while (nas.jobs / f"{sub['submission']}-fp32-{k}").exists():
         k += 1
@@ -154,7 +175,8 @@ def make_followup(nas, sub: dict, settings_values: dict) -> int:
     bd.write_submission(nas.jobs, name, cluster=sub["cluster"], tasks=tasks, release=sub["release"],
                         image=sub["image"], image_sha256=sub["image_sha256"], time_limit_s=sub["time_limit_s"],
                         throttle=sub["throttle"], usd_per_gpu_h=sub.get("usd_per_gpu_h"),
-                        note=f"fp32 follow-ups of {sub['submission']}")
+                        note=f"fp32 follow-ups of {sub['submission']}", pack=int(sub.get("pack", 1)),
+                        pack_slowdown=float(sub.get("pack_slowdown", 1.0)))
     done_marker.write_text(json.dumps(sorted(seen | {p.stem for p in files})))
     nsub, ntl = bd.read_submission(nas.jobs, name)
     idx = [t["task"] for t in ntl]
@@ -181,8 +203,11 @@ def main(argv=None) -> int:
     mk.add_argument("--release", required=True)
     mk.add_argument("--image", default="", help="envs/<name>.sif; default envs/CURRENT")
     mk.add_argument("--datasets-csv", default="")
-    mk.add_argument("--usd-per-gpu-h", type=float, default=None)
+    mk.add_argument("--usd-per-gpu-h", type=float, default=None, help="default: TSFM_USD_PER_GPU_H of the cluster")
     mk.add_argument("--note", default="")
+    mk.add_argument("--pack", type=int, default=1, help="runner processes per GPU (markov-2 GPU packing)")
+    mk.add_argument("--pack-slowdown", type=float, default=None,
+                    help="per-task wall-time factor when packed (default: PACK_SLOWDOWN[pack], measured on an A5000)")
     ce = sp.add_parser("checkenv")
     ce.add_argument("--release", required=True)
     for name in ("cmd", "resubmit", "status", "followup"):
@@ -209,10 +234,16 @@ def main(argv=None) -> int:
             ds = {d: i for d, i in ds_all.items() if i.role in ("development", "holdout")}
         cells = bd.build_cells(a.models.split(","), ds, a.methods.split(","),
                                tuple(int(b) for b in a.budgets.split(",")), a.precision)
-        tasks = bd.pack(cells, ds, a.cluster, a.time * 3600)
+        slow = a.pack_slowdown or PACK_SLOWDOWN.get(a.pack, float(a.pack))
+        if a.pack > 1 and a.cluster != "markov2":
+            print(f"# warning: GPU packing on {a.cluster} is not validated (lead: only after the Pro 6000 speed is measured)",
+                  file=sys.stderr)
+        tasks = bd.pack(cells, ds, a.cluster, a.time * 3600, slowdown=slow)
         d = bd.write_submission(nas.jobs, a.name, cluster=a.cluster, tasks=tasks, release=a.release, image=image,
                                 image_sha256=meta["sha256"], time_limit_s=int(a.time * 3600), throttle=a.throttle,
-                                usd_per_gpu_h=a.usd_per_gpu_h, note=a.note)
+                                usd_per_gpu_h=a.usd_per_gpu_h if a.usd_per_gpu_h is not None else
+                                (float(cs.get("TSFM_USD_PER_GPU_H")) if cs.get("TSFM_USD_PER_GPU_H") else None),
+                                note=a.note, pack=a.pack, pack_slowdown=slow)
         sub, tl = bd.read_submission(nas.jobs, a.name)
         line = sbatch_line(sub, nas.root, cs.values, [t["task"] for t in tl])
         (d / "submit.txt").write_text(describe(sub, tl, [t["task"] for t in tl]) + "\n" + line + "\n")

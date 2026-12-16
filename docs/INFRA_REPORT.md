@@ -1,8 +1,9 @@
 # INFRA report (branch `claude/infra-worktree-setup-db0dd8`, 2026-12-16)
 
-No test metrics were read. Nothing was pushed. GPUs used: 1× datalab.p plus low.p.
-Latest release on the NAS: `releases/9c39837fd18630c77315b810c215fda6b33e4899`.
-Tests: 79 passed (33 in runner and monitor, the rest are the lead's contract tests).
+No test metrics were read. GPUs used: 1× datalab.p plus low.p. Branch pushed (12-16, on Coen's go-ahead).
+Latest release on the NAS: `releases/9c39837fd18630c77315b810c215fda6b33e4899`. No release was cut for the packing
+change, because the NAS was near full; cut one after merging (merge order: data → infra → train → release).
+Tests: 85 passed (39 in runner and monitor, the rest are the lead's contract tests).
 
 ## Done
 1. **Image.** `$NAS/envs/tsfm-798541bad544.sif` (3.53 GB, sha256 `798541bad544…32b3`), with `.json`, `.requirements.lock` and `CURRENT`.
@@ -42,7 +43,26 @@ Tests: 79 passed (33 in runner and monitor, the rest are the lead's contract tes
      - fake $0.05 budget: all four spend alerts;
      - a test push was sent.
    - Suggested lead usage: `/loop 15m PYTHONPATH=src python -m tsfm_adapt.monitor poll`, then push each new `[alert]` line.
-7. **A7 tables.** `scripts/slurm/a7_tables.py --datasets-csv …` gives storage and cost.
+7. **GPU packing (markov-2, lead 12-16).** `submit make … --pack k` makes array element e run tasks
+   e·k … e·k+k−1 as k runner processes on its one GPU (`grid_job.sh`).
+   - Each slot has its own job key, `<array>_<element>.p<slot>`, for heartbeat and events. Train's heartbeat key is
+     overridden through the executor bridge, so the contract is unchanged.
+   - Each slot is charged elapsed/k GPU-seconds. Resubmit lines and monitor lines name elements; `scancel` stops a
+     whole element (finished runs are kept).
+   - Tasks are sized as worst case × `PACK_SLOWDOWN[k]` ≤ 0.7 × `--time`, with {2: 1.25, 3: 1.6, 4: 2.2}.
+   - **Bit-identity check** (`scripts/slurm/pack_check.py`, low.p job 43860, result in
+     `runner/tables/pack_check_a5000.json`):
+     - setup: chronos2-28m, toto2-22m and chronos2-120m; ZS at batch 128, then 40 steps each of full and LoRA
+       (bf16, train's determinism settings);
+     - solo runs are repeatable, and k = 2, 3 and 4 match solo **bit for bit** (ZS output, every step's loss, the
+       trained parameters);
+     - training slowdown per process is ≤ 1.27 for the small models even at k = 4. For chronos2-120m it is
+       1.12 / 1.45 / 2.0 at k = 2 / 3 / 4, so total throughput is ~2–3×.
+   - End-to-end smoke on low.p (job 43861, a stand-in NAS on /scratch, smoke executor, pack 2): slot events,
+     heartbeats, a SIGTERM to all slots, an empty last slot, status, the resubmit line (`--array=0`) and the monitor
+     all behaved as expected.
+   - Denali: packing is optional, after the Pro 6000 speed is measured (`make` warns there).
+8. **A7 tables.** `scripts/slurm/a7_tables.py --datasets-csv …` gives storage and cost.
    - Uses `runner/costmodel.py` (step p90 from inventory §6.1, steps from §6.2, measured inference).
    - `runner/tables/inference_a5000.jsonl` has s/window for all 19 models × C{512,2048} × H{12,60} (low.p job 43850).
 
@@ -57,15 +77,15 @@ Tests: 79 passed (33 in runner and monitor, the rest are the lead's contract tes
 | records | 0.003 | |
 | **total, D14 off** | **0.971** | target 0.8 |
 | **total, D14 on** | **1.550** | |
-| total, D14 off, ΔW at the selected LR only (3 of 5 runs) | **0.768** | **proposal** |
-
-**NAS free space is 798 GB (89 % full) and it fell from 1.1 TB during this session.** Our tree is only 33 GB (data 23, image 3.3, HF 7), so other users of the volume are filling it.
+| total, D14 off, ΔW at the selected LR only (3 of 5 runs) | **0.768** | superseded: Coen is arranging 1 TB |
 
 ## Cost (A7): A5000 GPU-h, expected / worst case; Denali speed factor 1 until C5
 flowstate 372/1036 · tirex2 321/1395 · timesfm3 243/1020 · kairos 160 · chronos3-156m 146 · timesfm25 103 · timestral-209m 89 · toto2-313m 80 · timestral-123m 74 · chronos3-46m 69 · chronos2-synth 66 · chronos2-120m 66 · chronos3-25m 62 · timestral-28m 61 · moirai2 60 · timestral-5m 59 · toto2-22m 50 · toto2-4m 43 · chronos2-28m 40.
 
 - **Total: 2,203 GPU-h expected** (41 of them ZS), plus 155 for the hold-out. Worst case 7,436. That is 6,042 cells.
-- In $: multiply by the Denali $/GPU-h (open question 1).
+- In $ at **$0.62/GPU-h** (spot.p): ≈ $1,370 expected if everything ran on Denali at A5000 speed. The Chronos-2
+  and Toto-2 share (~345 GPU-h) runs on markov-2, packed. Both the monitor and `submit make` default to
+  `TSFM_USD_PER_GPU_H` from `configs/cluster/denali.env`.
 - Largest worst-case single cells (full, 32768): tirex2 14.3 h and FlowState 8.2 h. So the grid needs `--time` of 21–23 h, which is within the 24 h cap.
 
 ## Needs Denali (you submit by hand)
@@ -77,14 +97,24 @@ flowstate 372/1036 · tirex2 321/1395 · timesfm3 243/1020 · kairos 160 · chro
 - **C5 speed factor and micro-batch.** These need one real training cell per tier on Denali, which waits for train's executor to merge. `submit make` plus `cmd` will produce the line.
 - **Gates.** Nothing on Denali until C2 passes and a markov-2 pilot submission runs end-to-end with the real executor.
 
-## Questions and flags for the lead
-1. What is the **Denali $/GPU-h**? The monitor's spend alerts need it (`--usd-per-gpu-h`, or `TSFM_DENALI_USD_PER_GPU_H`).
-2. **Storage.** I propose ΔW at the selected LR only, with D14 off, which gives 0.77 TB. D14 on needs about 1.55 TB, which is more than the NAS has free. Should D14 be restricted further (fewer steps or models)?
-3. **Contract quirk.** `write_heartbeat` and `write_job_event` require `schema_version` from the caller even though they set it themselves. Train's `Heartbeat.fields` lacks it, so its real writes will raise. Fix this in contracts or in train?
-4. **`HF_HUB_CACHE`.** It is only set via ~/.bashrc on markov-2. The runner sets `HF_HOME=HF_HUB_CACHE` inside jobs (Kairos globs `$HF_HOME/models--*`). Should this go into `settings` or the env files?
-5. **FlowState** at eval batch 128 OOMs at C2048/H60 on the A5000 (16 GB). Train needs a smaller eval batch for it (Denali GPUs may be fine).
-6. **`configs/roster.yaml`** is listed as train-owned. I wrote it because you asked; train should adopt it.
-7. **Python version.** The image has 3.12.13 (the newest uv offers) and the venv has 3.12.16. Outputs are identical. Is that OK?
-8. Releases include `data/` only if it is tracked, so `datasets.csv` must be merged to main before the grid release.
-9. The runner runs one cell at a time per GPU. Packing several runs onto one GPU is not implemented. Is it needed?
-10. Job 43855 (train-pa…, datalab.p) is not mine. I left it alone.
+## Lead decisions (12-16) and where they stand
+1. Denali price $0.62/GPU-h: **done** (`denali.env`, monitor, `submit make`).
+2. Storage: **dropped.** Coen is arranging a fixed 1 TB with the labmate. The table above stays as a record. No new
+   alarm was added; the existing NAS-free alarm is unchanged.
+3. `schema_version` quirk: **lead** fixes it in contracts. Train's `Heartbeat` already sets it now. The runner
+   passes it too, which is harmless if the contract stops requiring it.
+4. `HF_HUB_CACHE`: **done.** `HF_HUB_CACHE=${HF_HUB_CACHE:-${HF_HOME}}` is in both cluster env files, with
+   `Settings.hf_hub_cache` and `export_env` exporting it. Note that `settings.py` doesn't strip inline `#`
+   comments in env files (a test caught one), so keep comments on their own lines.
+5. FlowState eval batch 32 on both clusters: **train.** My inference table was measured at 128.
+6. `roster.yaml`: the lead takes it over after the merge.
+7. Python 3.12.13: **done on my side.** Every job event now carries `python`. Train should also write
+   `platform.python_version()` into `record.json` (the run record is train's).
+8. `datasets.csv` before the release: yes. Merge order: data → infra → train → release.
+9. Packing: **done**, see item 7 above. Possible contract follow-up for the lead: let `status.job_key()` take a
+   pack slot (today the runner appends `.p<slot>` itself).
+
+## Open
+- C2 env check on Denali (the command above), then C5 (Denali speed factor and micro-batch, after train merges).
+- Job 43855 (train-pa…, datalab.p) is not mine; I left it alone. A leftover node-cache entry `code/packtest` and
+  `/scratch/ctadler/tsfm-local/{fakenas,pack_check}` are my own scratch (small).

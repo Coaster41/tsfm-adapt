@@ -169,7 +169,9 @@ class Monitor:
                         out.append(Alert(f"stale:{cluster}:{key}:r{r}", "stale", "alert",
                                          f"{cluster} job {key} (submission {sub}, task {ev['start'].get('bundle')}) heartbeat "
                                          f"stale since {cur.get('utc')} (phase {cur.get('phase')}, run {cur.get('run_id')})",
-                                         f"scancel {jid}   # then resubmit when it has ended"))
+                                         f"scancel {jid}   # then resubmit when it has ended"
+                                         + (f" (stops all {ev['start'].get('pack')} packed slots of this element; "
+                                            "finished runs are kept)" if int(ev['start'].get('pack') or 1) > 1 else "")))
                 else:
                     t0 = _t(ev["start"]["utc"])
                     if (self.now - t0).total_seconds() > st.STALE_AFTER_S:
@@ -194,7 +196,9 @@ class Monitor:
                 from tsfm_adapt.settings import load_settings
                 line = sm.sbatch_line(sub, self.nas, load_settings(sub["cluster"]).values, idx)
                 out.append(Alert(f"resubmit:{name}:{','.join(map(str, idx))}", "ended_unfinished", "alert",
-                                 f"{name}: {len(idx)} unfinished array tasks ({sm.array_spec(idx, 0)})", line))
+                                 f"{name}: {len(idx)} unfinished array tasks ({sm.array_spec(idx, 0)})"
+                                 + (f" = array elements {sm.array_spec(sm.elements(sub, idx), 0)} (packed {sub['pack']} per GPU)"
+                                    if int(sub.get("pack", 1)) > 1 else ""), line))
         # submitted but never started
         for name, (sub, tasks) in subs.items():
             jf = self.nas / "jobs" / name / "jobids.txt"

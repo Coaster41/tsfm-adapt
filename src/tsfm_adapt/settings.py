@@ -151,6 +151,8 @@ class Settings:
     @property
     def hf_home(self) -> Path: return self._p("HF_HOME")
     @property
+    def hf_hub_cache(self) -> Path: return self._p("HF_HUB_CACHE")  # = HF_HOME (flat hub layout)
+    @property
     def gift_eval(self) -> Path: return self._p("GIFT_EVAL")
     @property
     def gift_dataset_properties(self) -> Path: return self._p("GIFT_DATASET_PROPERTIES")
@@ -179,7 +181,7 @@ def get_settings() -> Settings:
     return load_settings()
 
 
-def export_env(s: Settings | None = None, keys: tuple[str, ...] = ("HF_HOME", "HF_HUB_OFFLINE")) -> None:
+def export_env(s: Settings | None = None, keys: tuple[str, ...] = ("HF_HOME", "HF_HUB_CACHE", "HF_HUB_OFFLINE")) -> None:
     """Put selected settings into ``os.environ`` (call before importing HF libraries)."""
     s = s or get_settings()
     for k in keys:

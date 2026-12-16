@@ -12,6 +12,10 @@
 5. end event with exit reason, elapsed, GPU-seconds (spend) and every run's outcome.
 SIGTERM/SIGINT/SIGUSR1 (preemption, scancel, time limit): sigterm + end events, then exit 143 (Slurm
 requeues spot jobs; the resubmission restarts unfinished runs from step 0). No claiming, no polling.
+
+GPU packing (markov-2, submission ``pack`` = k > 1): grid_job.sh starts k runner processes on the element's
+one GPU, slot s running task ``element * k + s``. Each slot has its own job key ``<array>_<element>.p<s>``
+(heartbeat and events; train's heartbeat key is overridden), and its GPU-seconds are elapsed / k.
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ import fcntl
 import importlib
 import json
 import os
+import platform
 import signal
 import socket
 import subprocess
@@ -40,11 +45,12 @@ HB_THREAD_EVERY_S = 60
 
 class Job:
     def __init__(self, nas_root: Path, cluster: str, submission: str, task: int, env: dict | None = None,
-                 time_limit_s: float = 0.0, n_gpus: int = 1):
+                 time_limit_s: float = 0.0, n_gpus: int = 1, pack: int = 1, slot: int = 0):
         self.env = dict(os.environ if env is None else env)
         self.nas_root, self.cluster, self.submission, self.task = Path(nas_root), cluster, submission, task
         self.status_root = self.nas_root / "status"
-        self.key = st.job_key(self.env)
+        self.pack, self.slot = int(pack), int(slot)
+        self.key = st.job_key(self.env) + (f".p{self.slot}" if self.pack > 1 else "")
         self.restart = int(self.env.get("SLURM_RESTART_COUNT", 0) or 0)
         self.t0 = time.time()
         self.time_limit_s = float(time_limit_s)
@@ -62,7 +68,8 @@ class Job:
                 "array_job_id": e.get("SLURM_ARRAY_JOB_ID", ""), "array_task_id": e.get("SLURM_ARRAY_TASK_ID", ""),
                 "restart_count": self.restart, "submission": self.submission, "bundle": self.task,
                 "gpu_name": e.get("TSFM_GPU_NAME", ""), "n_gpus": self.n_gpus, "time_limit_s": self.time_limit_s,
-                "release": e.get("TSFM_RELEASE", ""), "image_sha256": e.get("TSFM_IMAGE_SHA256", "")}
+                "release": e.get("TSFM_RELEASE", ""), "image_sha256": e.get("TSFM_IMAGE_SHA256", ""),
+                "python": platform.python_version(), "pack": self.pack, "pack_slot": self.slot}
 
     def event(self, event: str, **extra) -> None:
         try:
@@ -76,7 +83,7 @@ class Job:
                 return
             self.ended = True
             el = time.time() - self.t0
-            self.event("end", exit_reason=reason, elapsed_s=round(el, 1), gpu_seconds=round(el * self.n_gpus, 1),
+            self.event("end", exit_reason=reason, elapsed_s=round(el, 1), gpu_seconds=round(el * self.n_gpus / self.pack, 1),
                        runs=dict(self.runs), run_errors=dict(self.errors))
 
 
@@ -170,6 +177,8 @@ def run_task(job: Job, task: dict, *, executor, code_root: Path, cache_root: Pat
             nas_view = views["nas_view"]
         runs_total = sum(PROTOCOL_ROWS[c.budget]["runs_per_cell"] for c in cells)
         hb = executor.make_heartbeat(job.status_root, job.cluster, job.submission, runs_total, job.time_limit_s)
+        if isinstance(getattr(hb, "fields", None), dict):
+            hb.fields["job_key"] = job.key  # packed slots: one heartbeat file each
         hb_lock = threading.Lock()
         raw_beat = hb.beat
 
@@ -239,16 +248,21 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--submission", default=os.environ.get("TSFM_SUBMISSION"))
     ap.add_argument("--task", type=int, default=int(os.environ.get("SLURM_ARRAY_TASK_ID", "-1")))
+    ap.add_argument("--slot", type=int, default=0, help="packing slot (grid_job.sh)")
     ap.add_argument("--no-stage", action="store_true", help="read models/data from the NAS directly (tests)")
     a = ap.parse_args(argv)
     s = get_settings()
     sub, tasks = read_submission(s.nas.jobs, a.submission)
     if sub["cluster"] != s.cluster:
         raise SystemExit(f"submission is for {sub['cluster']}, this is {s.cluster}")
+    if a.task >= len(tasks):  # last packed element may have empty slots
+        print(f"[runner] task {a.task} beyond {len(tasks)} tasks: nothing to do", flush=True)
+        return 0
     task = tasks[a.task]
     assert task["task"] == a.task
     tl = float(os.environ.get("TSFM_TIME_LIMIT_S") or sub["time_limit_s"])
-    job = Job(s.nas.root, s.cluster, a.submission, a.task, time_limit_s=tl)
+    job = Job(s.nas.root, s.cluster, a.submission, a.task, time_limit_s=tl, pack=int(sub.get("pack", 1)),
+              slot=a.slot)
     executor = importlib.import_module(os.environ.get("TSFM_EXECUTOR_MODULE", "tsfm_adapt.runner.executor"))
     job_dir = s.local_scratch / "jobs" / job.key
     job_dir.mkdir(parents=True, exist_ok=True)
