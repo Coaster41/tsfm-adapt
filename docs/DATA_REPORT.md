@@ -53,7 +53,7 @@ BOOM: most common frequency 5T (617 sub-datasets, 7,626 variables; then T 555, 1
 - Physiological freq is written as `S` (as the pilot's ecg); H = 60, mase/model season 1. TEP season 1 (non-calendar).
 - `model_season` extends §6.1 (D 7, W 52, H 24) with B 5, M 12, sub-hourly = steps per day, if the median series has ≥ 2 periods.
 
-## Deviations from the brief (please confirm)
+## Deviations from the brief (1–5 confirmed by Coen, 12-16)
 1. **Wiki:** `wiki-rolling_nips` holds each of 9,535 pages 5× (rolled copies of length 792–912, verified prefixes of each other). Used as-is, test windows leak into longer copies' pools and the page entity split breaks. Built = longest copy per page (9,535 series).
 2. **Exact duplicate series dropped** (non-constant, keep first by series_id): BOOM 157 (67 groups were across sub-datasets, i.e. across entities). Not dropped (identical history but different test region): 37 M4 Monthly pairs, 9 Bitbrains VMs with v00 = v01.
 3. **ILINet = state level only** (bottom level; national/HHS/census aggregates removed); 49 state series all-NaN dropped → 226 series, 54 entities.
@@ -76,14 +76,15 @@ BOOM: most common frequency 5T (617 sub-datasets, 7,626 variables; then T 555, 1
 5,000 series, 84 families (79 non-empty; cmip6/era5/largest/bdg-2 one family each), equal quota per family by water-filling (~88), uniform within; key `refcorpus`. GIFT-Eval-Pretrain 4,363, chronos_datasets 637. Excluded: rmisc_*, synth_*, tsmixup, kernel-synth, gift_eval_train_split*, every study dataset and relatives (london/lcl, pedestrian, wiki, m5, ILINet/WHO-NREVSS, wind_farms, azure 2017, beijing_air_quality, chronos m4_*, electricity_15min, solar, kdd_cup_2018, hospital). Chronos folders that copy a GIFT folder (fred_md, nn5, m1, tourism, traffic, weather, cif, australian_electricity) merged into the GIFT family, copies dropped. One real overlap removed (FRED housing starts = M4 monthly 48).
 Disjointness assertion vs all 33 processed datasets and 28 raw study folders: **PASS** (0 non-degenerate collisions; 3–4 near-constant 256-value windows not counted). Freq mix: sub-hourly 1,512, H 963 (+6H 88), D 1,229, W 531, M 404, Q 273. Large families (era5, cmip6, buildings_900k, borg, largest, weatherbench) are sampled by seeded scan without a full count.
 
-## Sealing — not done yet (waiting for the key procedure)
+## Sealing — done 12-16 (25 datasets: 19 dev unseen_dev, 6 hold-out; 8 have nothing to seal)
 `processed/values.npy` already has the test region NaN for every sealed series (`test_sealed` = dev unseen entities in 19 datasets + all hold-out series); `test_unsampled` is not sealed. `scripts/data/seal_targets.py` recomputes the targets from raw in memory, checks the frozen tables match, and writes `results/sealed/{unseen_dev,holdout}/targets/<id>.npz.gpg` (+ plaintext index json) using **GPG public keys only**.
-**Proposed key procedure:** Coen creates two GPG keypairs off the NAS (one per root), sends me the two public keys (`.asc`); I run the script; secret keys never touch the NAS or this machine.
+Written: `unseen_dev/targets` 17 MB, `holdout/targets` 3.9 MB; sealed-series counts equal `test_sealed` in every `series.parquet`. `scripts/data/verify_nas.py` re-hashes all 94 NAS items written by data (processed, frozen, refcorpus, 2 raw items, 25 sealed files): all OK, no temp/partial entries, no file without a manifest entry.
 
-## Questions
-1. Key procedure above: OK? Please send the two public keys.
-2. Confirm deviations 1–5 (Wiki longest copy; duplicate drop; ILINet states only; Sleep-EDF main night; unseen dev-only).
-3. Offset flags: IMOS Coastal T-S (39) and TEP (75). Keep, drop the high-offset variables (PSAL, PRES_REL, TEMP / TEP pressures), or accept the weak loss scale?
-4. C rule with scattered NaN (5 datasets at 512): keep literal?
-5. Oil prices: one entity per price series (12) and US Treasury one entity (40 curve points): OK?
-6. Wind Farms: 2.7 % of sampled test windows have zero MASE scale (dropped and counted by §2.1): OK for a hold-out?
+## Decisions (Coen, 12-16)
+- Deviations 1–5 confirmed. Offset flags (IMOS Coastal T-S 39, TEP 75): left to data → **kept unchanged**; both are flagged in `audit.csv` (`flag_offset`) for a sensitivity analysis without them.
+- Sealing: GPG public keys from Coen (unseen_dev `AB5C4E8A5C3B1E7D`, holdout `65A0804D72BFE425`); secret keys stay with Coen.
+
+## Open questions
+1. C rule with scattered NaN (5 datasets at 512): keep literal?
+2. Oil prices: one entity per price series (12) and US Treasury one entity (40 curve points): OK?
+3. Wind Farms: 2.7 % of sampled test windows have zero MASE scale (dropped and counted by §2.1): OK for a hold-out?
