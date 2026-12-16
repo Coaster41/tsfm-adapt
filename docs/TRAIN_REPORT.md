@@ -29,8 +29,8 @@ Infra entry point: `execute_cell(cell, ExecContext(results_root=nas.results, sta
 | **G-audit** (C1 phase, 20 steps at the new centre) | **PASS** for head/LoRA/full. Full: 24 zero-grad tensors = the declared structural zeros (group-attn q/k × 12 blocks). LoRA: 96 modules, merge rel. diff 1e-6. Head: 3.16M params (2.7 %). No frozen/buffer change. |
 | **G-determinism** (v6 path, budget 512, 300 steps, no early stop) | **PASS** head/LoRA/full: seed 0 twice → bit-identical outputs (sampled idx, forecasts, adapter) and val history; seed 1 differs. |
 | End-to-end, real protocol | chronos2-28m LoRA b64 (no override): early evals 2…20 present. ft_effect at step 2 → stop at 150 (6 grid evals). Selected m1; 6 runs + ZS ≈ 75 s. |
-| ΔW + buffers (Part 2) | timestral-209m full b4096: `delta_w` written (798 MB/run fp32), buffers unchanged. Other Part 2 models: see packing. |
-| **F10 packing** (13 markov-2 models, full FT b4096, cap 50, k = 4) | PENDING: unpacked half done (13/13 cells complete); packed half running in Slurm job 43855, output on local `/scratch/ctadler/tsfm-local/train_packing` (not NAS) |
+| ΔW + buffers (Part 2) | timestral-209m full b4096: ΔW 798 MB/run fp32, buffers unchanged. Packing set: `delta_w` written for exactly the 9 Part 2 models among the 13 (not for chronos2-120m/-synth, chronos3-46m, toto2-4m); `buffers_equal_base` true in all 65 training runs. |
+| **F10 packing** (13 markov-2 models, full FT b4096, cap 50, k = 4) | **PASS**: 91/91 runs bit-identical packed vs unpacked (DONE hashes excl. record.json, incl. sealed forecasts and ΔW); wall 646 s packed vs 1,030 s unpacked (×1.6). Job 43855; output on local `/scratch/ctadler/tsfm-local/train_packing` (11 GB, mine, can be deleted). |
 
 ## 3. Deviations
 1. **No frozen tables yet.** GPU tests use `protocol/pilot_frozen.py` fixtures (simplified §3 rules, one entity per series, 20 % unseen). It is not the data builder.
