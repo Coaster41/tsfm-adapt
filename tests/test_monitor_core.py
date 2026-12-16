@@ -1,0 +1,184 @@
+"""Monitor on a synthetic NAS tree (E5 unit part): killed job, stale heartbeat, fake spend threshold, ..."""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+from pathlib import Path
+
+from tsfm_adapt.contracts import status as st
+from tsfm_adapt.contracts.runspec import CellSpec
+from tsfm_adapt.monitor.core import Monitor
+
+T0 = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone.utc)
+
+
+def _iso(t):
+    return t.isoformat(timespec="seconds")
+
+
+def _sub(nas: Path, name="denali-a", cluster="denali", n=3):
+    d = nas / "jobs" / name
+    (d / "followups").mkdir(parents=True)
+    tasks = [{"task": i, "cells": [CellSpec("kairos-23m", f"d{i}", "full", 4096).to_dict()], "models": ["kairos-23m"],
+              "datasets": [f"d{i}"], "worst_s": 3600.0, "expected_s": 1800.0} for i in range(n)]
+    sub = {"submission": name, "cluster": cluster, "release": "a" * 40, "image": "tsfm-x.sif", "image_sha256": "b" * 64,
+           "time_limit_s": 82800, "throttle": 8, "usd_per_gpu_h": 1.0}
+    (d / "tasks.json").write_text(json.dumps(tasks))
+    (d / "submission.json").write_text(json.dumps(sub))
+    return sub, tasks
+
+
+def _ev(nas, cluster, key, event, t, task, sub="denali-a", restart=0, **kw):
+    e = {"schema_version": 1, "event": event, "utc": _iso(t), "cluster": cluster, "host": "h", "job_key": key,
+         "slurm_job_id": key.split("_")[0], "array_job_id": key.split("_")[0], "array_task_id": key.split("_")[1],
+         "restart_count": restart, "submission": sub, "bundle": task, "gpu_name": "g", "n_gpus": 1,
+         "time_limit_s": 82800, **kw}
+    if event == "end":
+        e.setdefault("exit_reason", "completed"), e.setdefault("elapsed_s", 0), e.setdefault("gpu_seconds", 0)
+        e.setdefault("runs", {})
+    st.write_job_event(nas / "status", e)
+
+
+def _hb(nas, cluster, key, seq, t):
+    hb = {f: None for f in st.HEARTBEAT_FIELDS}
+    hb.update(schema_version=1, seq=seq, utc=_iso(t), cluster=cluster, job_key=key, phase="train", run_id="r",
+              elapsed_s=100.0, restart_count=0)
+    st.write_heartbeat(nas / "status", hb)
+
+
+def _mon(nas, now, **kw):
+    return Monitor(nas, usd_per_gpu_h=kw.pop("usd", 1.0), now=now, **kw)
+
+
+def _kinds(alerts):
+    return sorted({a.kind for a in alerts})
+
+
+def test_killed_job_gives_resubmit_line(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    rid = CellSpec("kairos-23m", "d0", "full", 4096).sweep_runs()[0].run_id
+    _ev(nas, "denali", "100_0", "start", T0, 0)
+    _ev(nas, "denali", "100_0", "sigterm", T0 + dt.timedelta(minutes=5), 0, signal="SIGTERM")
+    _ev(nas, "denali", "100_0", "end", T0 + dt.timedelta(minutes=5), 0, exit_reason="sigterm", gpu_seconds=300,
+        runs={rid: "not_started"})
+    _ev(nas, "denali", "100_1", "start", T0, 1)
+    _ev(nas, "denali", "100_1", "end", T0, 1, runs={rid.replace("d0", "d1"): "done"})
+    m = _mon(nas, T0 + dt.timedelta(minutes=10))
+    al = m.poll()
+    resub = [a for a in al if a.key.startswith("resubmit:")]
+    assert len(resub) == 1
+    assert "--array=0,2%8" in resub[0].fix and resub[0].fix.startswith("sbatch --parsable")
+    assert any(a.kind == "ended_unfinished" and "100_0" in a.message for a in al)
+
+
+def test_stale_heartbeat_by_seq_across_polls(tmp_path):
+    nas = tmp_path
+    _sub(nas, cluster="markov2", name="m-a")
+    _ev(nas, "markov2", "200_0", "start", T0, 0, sub="m-a")
+    _hb(nas, "markov2", "200_0", 5, T0)
+    state = tmp_path / "state.json"
+    # poll 1: fresh heartbeat
+    m = _mon(nas, T0 + dt.timedelta(seconds=30), state_path=state)
+    assert "stale" not in _kinds(m.poll())
+    m.save()
+    # poll 2, 5 min later, same seq, writer's utc pretends to be recent (clock skew): not yet stale
+    _hb(nas, "markov2", "200_0", 5, T0 + dt.timedelta(minutes=5))
+    m = _mon(nas, T0 + dt.timedelta(minutes=5), state_path=state)
+    assert "stale" not in _kinds(m.poll())
+    m.save()
+    # poll 3, 11 min after seq last changed: stale even though utc looks fresh
+    m = _mon(nas, T0 + dt.timedelta(minutes=11), state_path=state)
+    al = m.poll()
+    assert "stale" in _kinds(al) and any(a.fix.startswith("scancel 200_0") for a in al)
+
+
+def test_missing_heartbeat_is_not_dead_within_lag(tmp_path):
+    nas = tmp_path
+    _sub(nas, cluster="markov2", name="m-b")
+    _ev(nas, "markov2", "300_0", "start", T0, 0, sub="m-b")
+    assert "stale" not in _kinds(_mon(nas, T0 + dt.timedelta(seconds=90)).poll())
+    assert "stale" in _kinds(_mon(nas, T0 + dt.timedelta(seconds=st.STALE_AFTER_S + 5)).poll())
+
+
+def test_fake_spend_threshold_and_dedup(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    _ev(nas, "denali", "400_0", "start", T0, 0)
+    _ev(nas, "denali", "400_0", "end", T0, 0, gpu_seconds=3600 * 160, runs={})
+    state = tmp_path / "s.json"
+    m = _mon(nas, T0, usd=10.0, budget_usd=2000.0, state_path=state)  # 160 GPU-h x $10 = $1600 = 80 %
+    al = m.poll()
+    sp = sorted(a.key for a in al if a.kind == "spend")
+    assert sp == ["spend:0.5", "spend:0.75"]
+    first = m.new_alerts(al)
+    assert {a.key for a in first} >= {"spend:0.5", "spend:0.75"}
+    m.save()
+    m2 = _mon(nas, T0 + dt.timedelta(minutes=15), usd=10.0, state_path=state)
+    assert not [a for a in m2.new_alerts(m2.poll()) if a.kind == "spend"]  # pushed once
+
+
+def test_running_job_counts_toward_spend(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    _ev(nas, "denali", "500_0", "start", T0, 0)
+    _hb(nas, "denali", "500_0", 1, T0)
+    assert _mon(nas, T0).spend(_mon(nas, T0).events())["gpu_hours"] == 100.0 / 3600
+
+
+def test_run_level_alerts(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    runs = {f"kairos-23m__d0__full__b4096__m{x}__s0__bf16": o for x, o in
+            (("1", "diverged"), ("4", "fp32_fallback"), ("0.25", "failed"))}
+    runs["kairos-23m__d1__full__b4096__m1__s0__bf16"] = "attempts_exhausted"
+    _ev(nas, "denali", "600_0", "start", T0, 0)
+    _ev(nas, "denali", "600_0", "end", T0, 0, runs=runs,
+        run_errors={"kairos-23m__d0__full__b4096__m0.25__s0__bf16": "OutOfMemoryError: CUDA out of memory"})
+    (nas / "jobs" / "denali-a" / "followups" / "x.json").write_text("{}")
+    att = nas / "status" / "attempts" / "kairos-23m__d0__full__b4096__m0.25__s0__bf16"
+    att.mkdir(parents=True)
+    (att / "attempt-3.json").write_text("{}")
+    dup = nas / "results" / "runs" / "kairos-23m" / "d0" / "r.dup-denali-1-a2"
+    dup.mkdir(parents=True)
+    k = _kinds(_mon(nas, T0).poll())
+    for kind in ("diverged", "fp32_fallback", "oom", "attempts", "followup", "duplicate", "ended_unfinished"):
+        assert kind in k, kind
+
+
+def test_cap_hit_and_lr_edge(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    runs = {}
+    for i in range(6):
+        for s in (0, 1, 2):
+            rid = f"kairos-23m__d{i}__full__b4096__m4__s{s}__bf16"
+            runs[rid] = "done"
+            d = nas / "results" / "runs" / "kairos-23m" / f"d{i}" / rid
+            d.mkdir(parents=True)
+            (d / "record.json").write_text(json.dumps({"run_id": rid, "status": "ok", "cap_hit": i < 2,
+                                                       "selected_lr": "m4", "test_mase": 0.5}))
+    _ev(nas, "denali", "700_0", "start", T0, 0)
+    _ev(nas, "denali", "700_0", "end", T0, 0, runs=runs)
+    m = _mon(nas, T0)
+    k = _kinds(m.poll())
+    assert "cap_hit" in k and "lr_edge" in k
+    assert all("test_mase" not in r for r in m.state["records"].values())  # whitelisted cache only
+
+
+def test_nas_free_alert(tmp_path):
+    m = _mon(tmp_path, T0, storage_remaining_bytes=1e18)
+    assert "nas_free" in _kinds(m.check_disk())
+
+
+def test_not_started_after_hours(tmp_path):
+    nas = tmp_path
+    _sub(nas)
+    jf = nas / "jobs" / "denali-a" / "jobids.txt"
+    jf.write_text("123\n")
+    old = (T0 - dt.timedelta(hours=7)).timestamp()
+    os.utime(jf, (old, old))
+    al = _mon(nas, T0).poll()
+    assert any(a.kind == "not_started" and "squeue" in a.fix for a in al)

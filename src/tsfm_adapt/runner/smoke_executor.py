@@ -2,8 +2,8 @@
 training. Select with ``TSFM_EXECUTOR_MODULE=tsfm_adapt.runner.smoke_executor``. Each cell "runs" its
 sweep + seed runs for ``TSFM_SMOKE_SECONDS`` (default 20) seconds, beating every second; it imports torch
 and touches the GPU once so the image's CUDA path is exercised. It writes no run outputs.
-Also used by the monitor test (E5): ``TSFM_SMOKE_HANG=1`` stops heartbeats (stale), ``TSFM_SMOKE_FAIL=1``
-reports a failed run.
+Also used by the monitor test (E5): ``TSFM_SMOKE_HANG=<s>`` stops heartbeats <s> seconds after start (the job
+keeps running: stale), ``TSFM_SMOKE_FAIL=1`` reports a failed run.
 """
 
 from __future__ import annotations
@@ -38,7 +38,8 @@ class SmokeHeartbeat:
                        "runs_done": 0, "runs_total": runs_total}
 
     def beat(self, force=False, **kw):
-        if os.environ.get("TSFM_SMOKE_HANG"):
+        hang = os.environ.get("TSFM_SMOKE_HANG")
+        if hang and time.monotonic() - self.t0 > float(hang):
             return False
         changed = any(k in ("phase", "run_id", "cell_id") and self.fields.get(k) != v for k, v in kw.items())
         self.fields.update(kw)

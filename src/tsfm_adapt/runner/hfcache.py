@@ -10,7 +10,7 @@ Only the snapshot each model was validated with is copied (the single snapshot i
 plus the blobs it links to and its ref. Every blob is checked against its content-addressed name
 (LFS blobs: sha256; small git blobs: git blob sha1) before the model directory is renamed into place.
 
-    PYTHONPATH=src python -m tsfm_adapt.runner.hfcache sync  --src /scratch/ctadler/.cache
+    PYTHONPATH=src python -m tsfm_adapt.runner.hfcache sync  --src "$HF_HUB_CACHE"   # the validated local cache
     PYTHONPATH=src python -m tsfm_adapt.runner.hfcache verify
 """
 

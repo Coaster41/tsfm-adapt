@@ -4,6 +4,7 @@
     python -m tsfm_adapt.runner.submit cmd <name>          # the line for the whole array
     python -m tsfm_adapt.runner.submit resubmit <name>     # the line naming only unfinished array indices
     python -m tsfm_adapt.runner.submit status <name>       # per-task state from job events (NAS only)
+    python -m tsfm_adapt.runner.submit followup <name>     # new submission <name>-fp32-<k> from its fp32 follow-ups
 
 Each line is also written to jobs/<name>/{submit,resubmit-<k>}.txt. The line ends with
 ``| tee -a jobs/<name>/jobids.txt`` so job IDs land on the NAS (denali-submit has no Python; it has tee).
@@ -130,6 +131,38 @@ def describe(sub: dict, tasks: list[dict], indices: list[int]) -> str:
             f"release {sub['release'][:10]}, image {sub['image']}; expected {e:,.1f} GPU-h, worst {w:,.1f} GPU-h{money}")
 
 
+def make_followup(nas, sub: dict, settings_values: dict) -> int:
+    """fp32 follow-up cells (§4.3) written by the runner -> a new submission (same release and image)."""
+    from tsfm_adapt.contracts.runspec import CellSpec
+    src = nas.jobs / sub["submission"] / "followups"
+    done_marker = src / "SUBMITTED.json"
+    seen = set(json.loads(done_marker.read_text())) if done_marker.exists() else set()
+    files = [p for p in sorted(src.glob("*.json")) if p.name != "SUBMITTED.json" and p.stem not in seen]
+    if not files:
+        print(f"# {sub['submission']}: no new follow-up cells")
+        return 0
+    cells = [CellSpec.from_dict(json.loads(p.read_text())["cell"]) for p in files]
+    rel = nas.release(sub["release"])
+    dcsv = rel / "data" / "datasets.csv"
+    ds = cm.load_datasets(dcsv)
+    tasks = bd.pack(cells, ds, sub["cluster"], sub["time_limit_s"])
+    k = 1
+    while (nas.jobs / f"{sub['submission']}-fp32-{k}").exists():
+        k += 1
+    name = f"{sub['submission']}-fp32-{k}"
+    bd.write_submission(nas.jobs, name, cluster=sub["cluster"], tasks=tasks, release=sub["release"],
+                        image=sub["image"], image_sha256=sub["image_sha256"], time_limit_s=sub["time_limit_s"],
+                        throttle=sub["throttle"], usd_per_gpu_h=sub.get("usd_per_gpu_h"),
+                        note=f"fp32 follow-ups of {sub['submission']}")
+    done_marker.write_text(json.dumps(sorted(seen | {p.stem for p in files})))
+    nsub, ntl = bd.read_submission(nas.jobs, name)
+    idx = [t["task"] for t in ntl]
+    text = describe(nsub, ntl, idx) + "\n" + sbatch_line(nsub, nas.root, settings_values, idx) + "\n"
+    (nas.jobs / name / "submit.txt").write_text(text)
+    print(text, end="")
+    return 0
+
+
 def main(argv=None) -> int:
     from tsfm_adapt.settings import get_settings, load_settings
     ap = argparse.ArgumentParser()
@@ -149,7 +182,7 @@ def main(argv=None) -> int:
     mk.add_argument("--datasets-csv", default="")
     mk.add_argument("--usd-per-gpu-h", type=float, default=None)
     mk.add_argument("--note", default="")
-    for name in ("cmd", "resubmit", "status"):
+    for name in ("cmd", "resubmit", "status", "followup"):
         p = sp.add_parser(name)
         p.add_argument("name")
         p.add_argument("--partition", default=None, help="markov2: datalab.p (default) or low.p")
@@ -186,6 +219,8 @@ def main(argv=None) -> int:
 
     sub, tl = bd.read_submission(nas.jobs, a.name)
     cs = load_settings(sub["cluster"])
+    if a.cmd == "followup":
+        return make_followup(nas, sub, cs.values)
     states = task_states(nas.root, sub, tl)
     if a.cmd == "status":
         from collections import Counter

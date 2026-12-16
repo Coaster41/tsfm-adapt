@@ -50,6 +50,7 @@ class Job:
         self.time_limit_s = float(time_limit_s)
         self.n_gpus = n_gpus
         self.runs: dict[str, str] = {}
+        self.errors: dict[str, str] = {}  # run_id -> short error text (OOM classification by the monitor)
         self.ended = False
         self._lock = threading.Lock()
 
@@ -76,7 +77,7 @@ class Job:
             self.ended = True
             el = time.time() - self.t0
             self.event("end", exit_reason=reason, elapsed_s=round(el, 1), gpu_seconds=round(el * self.n_gpus, 1),
-                       runs=dict(self.runs))
+                       runs=dict(self.runs), run_errors=dict(self.errors))
 
 
 # ------------------------------------------------------------------------------------------- staging
@@ -199,8 +200,10 @@ def run_task(job: Job, task: dict, *, executor, code_root: Path, cache_root: Pat
                 print(f"[runner] cell {c.cell_id} raised {type(e).__name__}: {e}", flush=True)
                 for r in c.sweep_runs():
                     job.runs.setdefault(r.run_id, "failed")
+                    job.errors.setdefault(r.run_id, f"cell raised {type(e).__name__}: {e}"[:300])
                 continue
             job.runs.update(res.runs)
+            job.errors.update({k: str(v)[:300] for k, v in (getattr(res, "errors", None) or {}).items()})
             print(json.dumps({"cell": c.cell_id, "status": res.status, "selected_lr": res.selected_lr}), flush=True)
             for f in getattr(res, "fp32_followup", []) or []:
                 _write_followup(job, f, c)
