@@ -83,8 +83,6 @@ Written: `unseen_dev/targets` 17 MB, `holdout/targets` 3.9 MB; sealed-series cou
 ## Decisions (Coen, 12-16)
 - Deviations 1–5 confirmed. Offset flags (IMOS Coastal T-S 39, TEP 75): left to data → **kept unchanged**; both are flagged in `audit.csv` (`flag_offset`) for a sensitivity analysis without them.
 - Sealing: GPG public keys from Coen (unseen_dev `AB5C4E8A5C3B1E7D`, holdout `65A0804D72BFE425`); secret keys stay with Coen.
+- C rule kept literal (C = 512 for SG Carpark, Oil, MetroPT-3, US Treasury, Smart Mfg). Oil = 12 entities and US Treasury = 1 entity: OK. Wind Farms zero-scale test windows (2.7 %): OK, dropped and counted per §2.1.
 
-## Open questions
-1. C rule with scattered NaN (5 datasets at 512): keep literal?
-2. Oil prices: one entity per price series (12) and US Treasury one entity (40 curve points): OK?
-3. Wind Farms: 2.7 % of sampled test windows have zero MASE scale (dropped and counted by §2.1): OK for a hold-out?
+No open questions.
