@@ -2,7 +2,8 @@
 
 The runner (infra) builds one ``Heartbeat`` per job with the job-level fields and passes it to
 ``execute_cell``; the executor and the loop call :meth:`beat` freely (every step is fine): the file
-is rewritten at most every ``HEARTBEAT_EVERY_S`` seconds, or at once on a phase or run change.
+is rewritten at most every ``HEARTBEAT_EVERY_S`` seconds, or at once when the run or cell changes
+(phase flips between train and eval do not force a write: NFS).
 Fields are validation-side only. ``Heartbeat.null()`` is a no-op for tests and local runs.
 """
 
@@ -42,7 +43,7 @@ class Heartbeat:
         return cls(None, "local")
 
     def beat(self, force: bool = False, **kw) -> bool:
-        changed = any(k in ("phase", "run_id", "cell_id") and self.fields.get(k) != v for k, v in kw.items())
+        changed = any(k in ("run_id", "cell_id") and self.fields.get(k) != v for k, v in kw.items())
         for k, v in kw.items():
             if k not in st.HEARTBEAT_FIELDS:
                 raise KeyError(f"not a heartbeat field: {k}")

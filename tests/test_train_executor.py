@@ -389,4 +389,22 @@ def test_heartbeat_written_during_cell(env, tmp_path):
     env.heartbeat = Heartbeat(env.status_root, "test", runs_total=8, env={"SLURM_JOB_ID": "99"})
     execute_cell(rs.CellSpec("toy-1m", "toy", "head", 64), env)
     rec = json.loads((env.status_root / "heartbeats" / "test" / "99.json").read_text())
-    assert rec["runs_done"] == 8 and rec["seq"] >= 8
+    assert rec["runs_done"] == 8 and rec["seq"] <= 20  # per run/cell change and run end, not per eval
+
+
+def test_d14_checkpoints_behind_flag(env, monkeypatch, tmp_path):
+    import tsfm_adapt.finetune.run as run_mod
+
+    csv = make_frozen(tmp_path / "nas4k", budgets="4096")
+    run_mod._DATASET_CACHE.clear()
+    env.nas_root, env.datasets_csv = tmp_path / "nas4k", csv
+    monkeypatch.setattr(P, "MATCHED_TIER", ("toy-1m",))
+    env.schedule_override = {"step_cap": 60, "eval_every": 25, "patience": 10}
+    spec = rs.CellSpec("toy-1m", "toy", "lora", 4096).sweep_runs()[0]
+    run_mod.execute_run(spec, env)
+    assert not (out.run_dir(env.results_root, spec) / "ckpts").exists()  # flag off by default
+    env.save_d14, env.results_root = True, tmp_path / "r_d14"
+    run_mod.execute_run(spec, env)
+    d = out.run_dir(env.results_root, spec)
+    assert sorted(p.name for p in (d / "ckpts").iterdir()) == ["step25.safetensors", "step50.safetensors"]
+    assert "ckpts/step25.safetensors" in out.read_done(d)["outputs"]

@@ -51,7 +51,7 @@ def _do(spec, ctx: ExecContext, res: CellResult) -> RunOutcome:
     if o.error:
         res.errors[spec.run_id] = o.error
     hb = ctx.heartbeat
-    hb.beat(phase="select" if o.record else "idle", runs_done=hb.fields.get("runs_done", 0) + 1)
+    hb.beat(force=True, phase="select" if o.record else "idle", runs_done=hb.fields.get("runs_done", 0) + 1)
     return o
 
 
