@@ -14,6 +14,7 @@ the branches into `main`. Nobody pushes without Coen.
 Legacy code nobody owns yet (`src/tsfm_adapt/timing/`, old `scripts/*.py` and `*.sbatch`, old `configs/*.yaml`): read-only; ask the lead before changing it.
 
 ## Rules (all sessions)
+- **Run Python from your worktree with `PYTHONPATH=src`** (e.g. `PYTHONPATH=src $TSFM_PYTHON -m pytest`). The shared venv's editable install points at `main`'s `src/`; without it you import the lead's copy.
 - Interfaces between worktrees are `docs/CONTRACTS.md` + `src/tsfm_adapt/contracts/` only. Import, never copy. To change a contract, message the lead with what you need and why; the lead changes code, doc and tests together and tells the other worktrees to rebase.
 - Paths only via `tsfm_adapt.settings` (no literal `/srv`, `/scratch` or `/extra` paths in `src/`; a test enforces it).
 - Never read or print test metrics. QA uses validation and status fields only (§9.4, `contracts.status.STATUS_WHITELIST`).
