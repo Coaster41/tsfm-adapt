@@ -49,7 +49,7 @@ SPECS: list[DatasetSpec] = [
        "read_arrow"),
     _s("sg_carpark", "SG Carpark", "transport", DEV, "sg_carpark", "SG_Carpark/15T", "15T", 48, "car park",
        "read_arrow"),
-    _s("wiki", "Wiki", "web_cloud", DEV, "wiki", "", "D", 30, "page", "read_arrow"),
+    _s("wiki", "Wiki", "web_cloud", DEV, "wiki", "longest rolled copy", "D", 30, "page", "read_wiki"),
     _s("boom", "BOOM", "web_cloud", DEV, "boom", "5T", "5T", 48, "sub-dataset (service)", "read_boom"),
     _s("m5", "M5", "retail", DEV, "m5", "", "D", 30, "item x store (bottom level)", "read_arrow",
        reader_kw={"strip_suffix": "_validation"}),

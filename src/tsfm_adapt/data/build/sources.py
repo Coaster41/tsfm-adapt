@@ -73,6 +73,25 @@ def read_arrow(raw_dir: Path, source_config: str = "", entity: str | None = None
     return out
 
 
+def read_wiki(raw_dir: Path, source_config: str = "") -> list[SeriesRec]:
+    """wiki-rolling_nips holds each page 5 times (rolled copies of lengths 792..912 that are prefixes of each other).
+    Keep the longest copy per page; assert the others are its prefixes."""
+    rows = list(_rows(raw_dir))
+    by_prefix: dict[bytes, list] = {}
+    for item, start, t, _ in rows:
+        by_prefix.setdefault(t[:300].tobytes() + start.encode(), []).append((item, start, t))
+    out = []
+    for group in by_prefix.values():
+        group.sort(key=lambda x: len(x[2]))
+        item, start, longest = group[-1]
+        for _, _, t in group[:-1]:
+            if not np.array_equal(t, longest[: len(t)], equal_nan=True):
+                raise ValueError(f"wiki item {item}: copies are not prefixes of each other")
+        page = f"p{int(group[0][0]):05d}"
+        out.append(SeriesRec(page, page, longest, start=start, meta={"copies": [g[0] for g in group]}))
+    return out
+
+
 def read_ett(raw_dir: Path, source_config: str = "") -> list[SeriesRec]:
     out = []
     for part in ("ett1", "ett2"):
@@ -185,7 +204,7 @@ def read(spec, raw_root: Path) -> list[SeriesRec]:
     if spec.reader in ("read_arrow",):
         kw = dict(spec.reader_kw)
         return fn(raw_dir, source_config=kw.pop("subdir", spec.source_config), **kw)
-    if spec.reader in ("read_boom", "read_kdd", "read_freshretail", "read_ett", "read_azure"):
+    if spec.reader in ("read_boom", "read_kdd", "read_freshretail", "read_ett", "read_azure", "read_wiki"):
         return fn(raw_dir, **({"source_config": spec.source_config} if spec.reader in ("read_boom", "read_kdd") else {}))
     if spec.reader == "read_pilot_npz":
         return fn(raw_dir, **spec.reader_kw)

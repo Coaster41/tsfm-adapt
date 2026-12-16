@@ -113,10 +113,10 @@ def test_halves_balanced_and_valsub():
 def test_prepare_trims_and_drops():
     x = np.arange(100, dtype=np.float32)
     recs = [SeriesRec("a", "a", np.concatenate([x, [np.nan] * 5])), SeriesRec("b", "b", np.full(50, np.nan)),
-            SeriesRec("c", "c", x[:20])]
+            SeriesRec("c", "c", x[:20]), SeriesRec("d", "d", x.copy())]
     p = tables.prepare(recs, 10)
     assert [r.series_id for r in p.recs] == ["a"] and len(p.recs[0].values) == 100
-    assert p.dropped == {"all_nan": 1, "shorter_than_3H": 1} and p.trimmed_trailing == 1
+    assert p.dropped == {"all_nan": 1, "shorter_than_3H": 1, "duplicate_series": 1} and p.trimmed_trailing == 1
 
 
 def test_write_and_load_roundtrip(tmp_path, monkeypatch):

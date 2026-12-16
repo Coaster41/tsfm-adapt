@@ -1,7 +1,8 @@
 """Frozen-table computation (spec §3, M3, M5; docs/CONTRACTS.md §2). Pure numpy/pandas, no I/O.
 
 Rules implemented (deviations from the literal spec are marked [D] and listed in docs/DATA_REPORT.md):
-- Series prep: trailing NaN trimmed [D]; all-NaN series and series shorter than 3·H dropped [D]; series ordered
+- Series prep: trailing NaN trimmed [D]; all-NaN series, series shorter than 3·H and exact duplicates of an earlier
+  non-constant series dropped [D]; series ordered
   by series_id (§1.2 "order by (series_id, target_start)"), series_idx = rank.
 - w = min(max(1, ceil(0.1·min_len/H)), 20) over the kept series (M4: 1). test = last w·H, val = previous w·H,
   pool = before val, starting at the first observed value.
@@ -20,6 +21,7 @@ Rules implemented (deviations from the literal spec are marked [D] and listed in
 
 from __future__ import annotations
 
+import hashlib
 import math
 from dataclasses import dataclass, field
 
@@ -49,8 +51,9 @@ def prepare(recs: list[SeriesRec], H: int) -> Prepared:
     if len(set(ids)) != len(ids):
         dup = pd.Series(ids)[pd.Series(ids).duplicated()].unique()[:5]
         raise ValueError(f"duplicate series_id, e.g. {list(dup)}")
-    out, dropped, trimmed = [], {"all_nan": 0, "shorter_than_3H": 0}, 0
-    for r in recs:
+    out, dropped, trimmed = [], {"all_nan": 0, "shorter_than_3H": 0, "duplicate_series": 0}, 0
+    seen: set[str] = set()
+    for r in sorted(recs, key=lambda r: r.series_id):
         fin = np.isfinite(r.values)
         if not fin.any():
             dropped["all_nan"] += 1
@@ -62,6 +65,13 @@ def prepare(recs: list[SeriesRec], H: int) -> Prepared:
         if len(r.values) < 3 * H:
             dropped["shorter_than_3H"] += 1
             continue
+        f = r.values[np.isfinite(r.values)]
+        if f.max() > f.min():  # exact duplicate of an earlier non-constant series [D]
+            h = hashlib.sha256(np.where(np.isfinite(r.values), r.values, np.float32(-3e38)).tobytes()).hexdigest()
+            if h in seen:
+                dropped["duplicate_series"] += 1
+                continue
+            seen.add(h)
         out.append(r)
     out.sort(key=lambda r: r.series_id)
     return Prepared(out, dropped, trimmed)
