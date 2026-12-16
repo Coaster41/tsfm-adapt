@@ -25,7 +25,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import torch
+
+os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")  # deterministic cuBLAS; before CUDA init
+import torch  # noqa: E402
 
 from tsfm_adapt.contracts import SCHEMA_VERSION
 from tsfm_adapt.contracts import outputs as out

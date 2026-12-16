@@ -1,0 +1,35 @@
+# LR grid entries for models added after the round-3 grid (configs/lr_grid.yaml), same rule and
+# procedure: lr_div from LR range test (m4_hourly short, ctx 512, 4096 nested windows, batch 32, AdamW, 140 steps 1e-6->10 exponential, diverge = loss non-finite or EMA(0.9) > 1.5x min EMA); centre = lr_div/100; grid = centre x {1/4, 1, 4}
+# chronos2-synth: range test on markov-2 A5000 (job 43846, 2026-12-16), m4_hourly; the same job
+# reproduced chronos2-120m's stored lr_div/centre exactly for all three methods.
+chronos2-synth:
+  full:
+    lr_div: 0.000833
+    centre: 8.33e-06
+    grid:
+    - 2.08e-06
+    - 8.33e-06
+    - 3.33e-05
+    diverged_in_sweep: true
+    div_step: 58
+    lr_minloss: 1.82e-05
+  head:
+    lr_div: 0.0151
+    centre: 0.000151
+    grid:
+    - 3.78e-05
+    - 0.000151
+    - 0.000605
+    diverged_in_sweep: true
+    div_step: 83
+    lr_minloss: 2.84e-06
+  lora:
+    lr_div: 0.00847
+    centre: 8.47e-05
+    grid:
+    - 2.12e-05
+    - 8.47e-05
+    - 0.000339
+    diverged_in_sweep: true
+    div_step: 78
+    lr_minloss: 0.00266
