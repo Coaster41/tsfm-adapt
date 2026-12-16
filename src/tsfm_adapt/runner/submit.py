@@ -5,6 +5,7 @@
     python -m tsfm_adapt.runner.submit resubmit <name>     # the line naming only unfinished array indices
     python -m tsfm_adapt.runner.submit status <name>       # per-task state from job events (NAS only)
     python -m tsfm_adapt.runner.submit followup <name>     # new submission <name>-fp32-<k> from its fp32 follow-ups
+    python -m tsfm_adapt.runner.submit checkenv --release <sha>   # C2: the Denali environment-check line
 
 Each line is also written to jobs/<name>/{submit,resubmit-<k>}.txt. The line ends with
 ``| tee -a jobs/<name>/jobids.txt`` so job IDs land on the NAS (denali-submit has no Python; it has tee).
@@ -182,6 +183,8 @@ def main(argv=None) -> int:
     mk.add_argument("--datasets-csv", default="")
     mk.add_argument("--usd-per-gpu-h", type=float, default=None)
     mk.add_argument("--note", default="")
+    ce = sp.add_parser("checkenv")
+    ce.add_argument("--release", required=True)
     for name in ("cmd", "resubmit", "status", "followup"):
         p = sp.add_parser(name)
         p.add_argument("name")
@@ -217,6 +220,26 @@ def main(argv=None) -> int:
         print(line)
         return 0
 
+    if a.cmd == "checkenv":
+        v = load_settings("denali").values
+        rel_dir = nas.release(a.release)
+        if not (rel_dir / "RELEASE.json").exists():
+            raise SystemExit(f"no release {rel_dir}")
+        image = (nas.envs / "CURRENT").read_text().strip()
+        sha = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())["sha256"]
+        out_dir = nas.status / "checkenv"
+        args = ["sbatch", "--parsable", "--job-name=tsfm-checkenv", *SBATCH_FLAGS["denali"](v)[:-1], "--time=00:30:00",
+                f"--output={out_dir}/%j.out",
+                f"--export=ALL,TSFM_RELEASE_DIR={rel_dir},TSFM_IMAGE={image},TSFM_IMAGE_SHA256={sha}",
+                str(rel_dir / "scripts" / "slurm" / "denali_check_env.sbatch")]
+        line = " ".join(shlex.quote(x) for x in args) + f" | tee -a {shlex.quote(str(out_dir / 'jobids.txt'))}"
+        (nas.jobs / "checkenv").mkdir(parents=True, exist_ok=True)
+        text = ("# C2 Denali environment check: 1 GPU, <= 30 min (~0.5 GPU-h). Output: "
+                f"{out_dir}/<jobid>.out and .json\n{line}\n")
+        (nas.jobs / "checkenv" / "submit.txt").write_text(text)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        print(text, end="")
+        return 0
     sub, tl = bd.read_submission(nas.jobs, a.name)
     cs = load_settings(sub["cluster"])
     if a.cmd == "followup":

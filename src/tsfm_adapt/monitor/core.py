@@ -36,6 +36,7 @@ DEADLINE = dt.datetime(2027, 1, 8, tzinfo=dt.timezone.utc)
 NAS_MIN_FREE = 200e9
 LOCAL_MIN_FREE_FRAC = 0.05
 NOT_STARTED_H = 6.0
+MIN_TP_GPU_H = 2.0  # no finish projection before this much work finished in the last 24 h
 CAP_HIT_MAX, LR_EDGE_MAX, MIN_GROUP = 0.10, 0.50, 5
 EDGE_LRS = {4096: ("m0.25", "m4"), 32768: ("m0.25", "m4")}
 BAD_OUTCOMES = ("failed", "not_started")
@@ -181,7 +182,7 @@ class Monitor:
                     resub_needed.add(sub)
                     out.append(Alert(f"ended:{cluster}:{key}:r{r}", "ended_unfinished", "alert",
                                      f"{cluster} job {key} (submission {sub}, task {e.get('bundle')}) ended "
-                                     f"{e.get('exit_reason')} with {len(bad)} unfinished runs"))
+                                     f"'{e.get('exit_reason')}'; {len(bad)} runs failed or not started"))
         # one resubmit line per submission that has unfinished tasks and nothing running for them
         for name in sorted(resub_needed):
             if name not in subs:
@@ -270,8 +271,8 @@ class Monitor:
         for th in SPEND_THRESHOLDS:
             if s["usd"] >= th * self.budget_usd:
                 out.append(Alert(f"spend:{th}", "spend", "alert" if th >= 0.9 else "warn",
-                                 f"Denali spend ${s['usd']:,.0f} ({s['gpu_hours']:.1f} GPU-h) >= {th:.0%} of "
-                                 f"${self.budget_usd:,.0f}", "squeue --me   # decide with the advisor before more submissions"))
+                                 f"spend ({'+'.join(self.spend_clusters)}) ${s['usd']:,.2f} ({s['gpu_hours']:.1f} GPU-h) "
+                                 f">= {th:.0%} of ${self.budget_usd:,.2f}", "squeue --me   # decide with the advisor before more submissions"))
         return out
 
     def check_throughput(self, subs, evs) -> list[Alert]:
@@ -288,7 +289,7 @@ class Monitor:
             if e["event"] == "end" and e.get("exit_reason") == "completed" and _t(e["utc"]) > cutoff:
                 done_recent += float(e.get("gpu_seconds") or 0)
         self.state["throughput"] = {"remaining_gpu_h": remaining / 3600, "done_24h_gpu_h": done_recent / 3600}
-        if remaining <= 0 or done_recent <= 0:
+        if remaining <= 0 or done_recent < MIN_TP_GPU_H * 3600:
             return []
         eta = self.now + dt.timedelta(hours=24 * remaining / done_recent)
         self.state["throughput"]["eta"] = eta.isoformat(timespec="minutes")
