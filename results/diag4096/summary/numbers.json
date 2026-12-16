@@ -1,0 +1,72 @@
+{
+ "armA_runs": 432,
+ "armB_runs": 14,
+ "armC_runs": 14,
+ "sel3_changes_2000_vs_10000": 6,
+ "sel3_pairs": 108,
+ "armA_diverged": 1,
+ "armC_replay_same_best_step": 14,
+ "armC_replay_max_abs_rel_val_diff": 2.9681805957748608e-05,
+ "rules": {
+  "complete": {
+   "A": true,
+   "B": true,
+   "C": true
+  },
+  "patience": {
+   "value": 6,
+   "fired": "rule 1"
+  },
+  "cap": {
+   "4096": {
+    "value": 2000,
+    "fired": "rule 2"
+   },
+   "32768": {
+    "value": 5000,
+    "fired": "rule 2 (no cap qualifies -> 10000); cost check (> 8 days on 4 GPUs) -> 5000"
+   }
+  },
+  "cost_check": {
+   "32768": {
+    "split_days4": 13.46697330790685,
+    "all_days4": 20.681453417420176
+   }
+  },
+  "grid": {
+   "head": {
+    "low": false,
+    "high": false,
+    "grid": [
+     "\u00d71/4",
+     "\u00d71",
+     "\u00d74"
+    ],
+    "n": 18,
+    "fired": "rule 3"
+   },
+   "lora": {
+    "low": false,
+    "high": false,
+    "grid": [
+     "\u00d71/4",
+     "\u00d71",
+     "\u00d74"
+    ],
+    "n": 18,
+    "fired": "rule 3"
+   },
+   "full": {
+    "low": false,
+    "high": false,
+    "grid": [
+     "\u00d71/4",
+     "\u00d71",
+     "\u00d74"
+    ],
+    "n": 18,
+    "fired": "rule 3"
+   }
+  }
+ }
+}
