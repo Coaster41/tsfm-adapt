@@ -30,18 +30,25 @@ SIF=$(bash "$NC" file env "$TSFM_IMAGE_SHA256" "$NAS_ROOT/envs/$TSFM_IMAGE" "$TS
 cache_hold env "$TSFM_IMAGE_SHA256"
 CODE=$(bash "$NC" dir code "$TSFM_RELEASE" "$TSFM_RELEASE_DIR") || fail "code staging failed"
 cache_hold code "$TSFM_RELEASE"
-COMPILE=$(bash "$NC" mkdir compile "${TSFM_IMAGE_SHA256:0:16}-$(echo "$TSFM_GPU_NAME" | tr -c 'A-Za-z0-9' _)")
+COMPILE=$(bash "$NC" mkdir compile "${TSFM_IMAGE_SHA256:0:16}-$(printf '%s' "$TSFM_GPU_NAME" | tr -c 'A-Za-z0-9' _)")
 
 # Clean environment inside the image: only these variables pass (host HF_HUB_CACHE, venv paths etc. must not).
 ENVF=$LOCAL_SCRATCH/jobs/$(tsfm_job_key)/apptainer.env
+envline() { local v=$2; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\$/\\\$}; v=${v//\`/\\\`}; printf '%s="%s"\n' "$1" "$v"; }
 mkdir -p "$(dirname "$ENVF")"
 {
   env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|SMOKE_[A-Z]+))=' |
-    while IFS='=' read -r k v; do printf '%s=%q\n' "$k" "$v"; done
-  printf '%s=%q\n' NAS_ROOT "$NAS_ROOT" CACHE_ROOT "$CACHE_ROOT" LOCAL_SCRATCH "$LOCAL_SCRATCH" \
+    while IFS='=' read -r k v; do envline "$k" "$v"; done
+  while (( $# )); do envline "$1" "$2"; shift 2; done < /dev/null
+} > /dev/null
+{
+  env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|SMOKE_[A-Z]+))=' |
+    while IFS='=' read -r k v; do envline "$k" "$v"; done
+  set -- NAS_ROOT "$NAS_ROOT" CACHE_ROOT "$CACHE_ROOT" LOCAL_SCRATCH "$LOCAL_SCRATCH" \
     PYTHONPATH "$CODE/src" TSFM_REPO "$CODE" TSFM_CODE_HASH "$TSFM_RELEASE" HF_HUB_OFFLINE 1 \
     TRITON_CACHE_DIR "$COMPILE/triton" TORCHINDUCTOR_CACHE_DIR "$COMPILE/inductor" \
     OMP_NUM_THREADS "${SLURM_CPUS_PER_TASK:-8}" PYTHONUNBUFFERED 1
+  while (( $# )); do envline "$1" "$2"; shift 2; done
 } > "$ENVF"
 
 apptainer exec --nv --cleanenv --env-file "$ENVF" -B "$NAS_ROOT" -B "$CACHE_ROOT" -B "$LOCAL_SCRATCH" \
