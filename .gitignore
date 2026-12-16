@@ -11,3 +11,6 @@ results/**/*.parquet
 !results/timing/summary/*.parquet
 results/**/raw/
 slurm-*.out
+results/**/*.parquet.*
+results/**/streams/
+results/**/tmp/
