@@ -18,6 +18,8 @@ import json
 import math
 from pathlib import Path
 
+from tsfm_adapt.settings import get_settings
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -28,7 +30,7 @@ import pandas as pd  # noqa: E402
 ROWS = Path("results/pilot/rows")
 OUT = Path("results/pilot/summary")
 FIGS = Path("docs/figs/pilot")
-DATA_ROOT = Path("/scratch/ctadler/tsfm-adapt-data/pilot")
+DATA_ROOT = get_settings().pilot_data
 ROLE = {"nar_pos": "positive control", "dysts": "OOD synthetic", "ecg": "OOD real", "electricity/H": "negative control"}
 MODEL_ORDER = ["chronos2-28m", "chronos2-120m", "chronos3-25m", "chronos3-46m", "chronos3-156m", "toto2-4m",
                "toto2-22m", "toto2-313m", "timestral-5m", "timestral-28m", "timestral-123m", "timestral-209m",

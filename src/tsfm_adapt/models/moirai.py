@@ -1,4 +1,4 @@
-"""Moirai-2.0 and MoiraiX adapters (``uni2ts`` from the local checkout ``/srv/disk00/ctadler/uni2ts``).
+"""Moirai-2.0 and MoiraiX adapters (``uni2ts`` from the checkout at ``$UNI2TS_SRC``).
 
 Both models share Moirai's packed-token input, built here for univariate targets
 exactly as ``Moirai2Forecast.predict`` / ``MoiraiXForecast.predict`` do: NaNs are
@@ -34,6 +34,7 @@ gated FFN (``fc1``, ``fc_gate``, ``fc2``) of every ``encoder.layers.*``; the
 from __future__ import annotations
 
 import math
+import os
 
 import torch
 from torch import nn
@@ -187,10 +188,8 @@ class Moirai2Adapter(_MoiraiAdapter):
 
 class MoiraiXAdapter(_MoiraiAdapter):
     name = "moiraix-dec"
-    hf_id = (
-        "/srv/disk00/ctadler/uni2ts/outputs/pretrain/moiraix/gift_eval_pretrain_weighted/"
-        "moiraix_dec_cpm_0/HF_checkpoints/last"
-    )
+    # MoiraiX is out of scope in v6 (§12.10); the local checkpoint path comes from $MOIRAIX_CKPT.
+    hf_id = os.environ.get("MOIRAIX_CKPT", "")
     head_definition = (
         "out_proj: residual MLP (hidden_layer, output_layer, residual_layer) mapping hidden "
         "states to 4 predict tokens x 9 quantiles x 16 steps (only predict-token 0 is used)"

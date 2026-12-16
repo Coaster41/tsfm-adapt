@@ -17,6 +17,7 @@ from tsfm_adapt.finetune.loop import FTConfig, forecast
 from tsfm_adapt.metrics import evaluate
 from tsfm_adapt.models import TASK_SHAPED, load_adapter
 from tsfm_adapt.models.base import ForecastAdapter
+from tsfm_adapt.settings import REPO_ROOT
 
 MODELS_R3 = [
     # matched tier (20-35M where available)
@@ -27,7 +28,7 @@ MODELS_R3 = [
     # large + diversity
     "timesfm25-200m", "timesfm3-331m", "tirex2-83m",
 ]
-LR_GRID_FILE = Path(os.environ.get("TSFM_LR_GRID", "configs/lr_grid.yaml"))
+LR_GRID_FILE = Path(os.environ.get("TSFM_LR_GRID", REPO_ROOT / "configs" / "lr_grid.yaml"))
 
 
 @dataclass

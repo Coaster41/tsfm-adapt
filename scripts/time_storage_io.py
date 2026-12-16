@@ -11,8 +11,9 @@ from pathlib import Path
 import torch
 
 from tsfm_adapt.models import load_adapter
+from tsfm_adapt.settings import get_settings
 
-TARGETS = {"scratch_local": Path("/scratch/ctadler/io_test"), "nas_datalab": Path("/extra/datalab_scratch0/ctadler/io_test")}
+TARGETS = {"scratch_local": get_settings().local_scratch / "io_test", "nas_datalab": get_settings().nas.root / "io_test"}
 REPEATS = 3
 
 

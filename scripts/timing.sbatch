@@ -13,11 +13,12 @@
 #SBATCH --output=logs/%x-%A_%a.out
 set -euo pipefail
 PHASE=$1; CONFIG=$2; OUT=$3; shift 3
-REPO=/srv/disk00/ctadler/tsfm-adapt
-export HF_HOME=/scratch/ctadler/.cache HF_HUB_OFFLINE=1 OMP_NUM_THREADS=4 PYTHONUNBUFFERED=1
+REPO=${TSFM_REPO:-$SLURM_SUBMIT_DIR}
+set -a; . "$REPO/configs/cluster/${TSFM_CLUSTER:-markov2}.env"; set +a  # paths: docs/CONTRACTS.md §1
+export HF_HOME HF_HUB_OFFLINE OMP_NUM_THREADS=4 PYTHONUNBUFFERED=1
 # System python3.12 ships no headers; Triton/inductor need Python.h to build launchers.
-PYINC=/scratch/ctadler/.cache/uv-python/cpython-3.12.13-linux-x86_64-gnu/include/python3.12
+PYINC=$TSFM_PYINC
 export C_INCLUDE_PATH=$PYINC CPLUS_INCLUDE_PATH=$PYINC
 cd "$REPO"
 nvidia-smi --query-gpu=index,uuid,memory.used,utilization.gpu --format=csv
-exec /scratch/ctadler/venvs/tsfm-adapt/bin/python -m tsfm_adapt.timing.cli "$PHASE" "$CONFIG" --out "$OUT" "$@"
+exec "$TSFM_PYTHON" -m tsfm_adapt.timing.cli "$PHASE" "$CONFIG" --out "$OUT" "$@"

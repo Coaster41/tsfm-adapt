@@ -6,7 +6,7 @@ A custom dataset exposes the same fields the protocol reads from ``GiftDataset``
 its metadata instead of derived from a pandas frequency. Test windows follow the GIFT rule
 (``ceil(0.1 * min_len / H)``, capped at 20).
 
-Files live under ``$TSFM_DATA`` (default ``/scratch/ctadler/tsfm-adapt-data/pilot``) and are
+Files live under ``$TSFM_DATA`` (default: ``TSFM_DATA`` in ``configs/cluster/<cluster>.env``) and are
 produced by ``scripts/make_pilot_data.py`` (fixed seeds). ``load_dataset("custom:<name>")``
 loads one; any other name is a GIFT-Eval config.
 """
@@ -24,7 +24,9 @@ import numpy as np
 
 from tsfm_adapt.data.gift import MAX_WINDOW, TEST_SPLIT, GiftDataset
 
-DATA_ROOT = Path(os.environ.get("TSFM_DATA", "/scratch/ctadler/tsfm-adapt-data/pilot"))
+from tsfm_adapt.settings import get_settings
+
+DATA_ROOT = get_settings().pilot_data
 
 
 @dataclass

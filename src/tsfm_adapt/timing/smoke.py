@@ -21,8 +21,9 @@ from tsfm_adapt.metrics import evaluate
 from tsfm_adapt.models.base import ForecastAdapter
 from tsfm_adapt.finetune.methods import apply_method
 from tsfm_adapt.timing.micro import Setting, Stepper
+from tsfm_adapt.settings import get_settings
 
-GIFT_RESULTS = Path("/srv/disk00/ctadler/gift-eval/results")
+GIFT_RESULTS = get_settings().gift_results
 PUBLISHED = {
     "chronos2-120m": "chronos-2", "moirai2-11m": "Moirai2", "timesfm25-200m": "TimesFM-2.5",
     "flowstate-r1.1": "FlowState-r1.1", "kairos-23m": "Kairos_23m",

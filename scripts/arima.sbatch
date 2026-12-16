@@ -10,6 +10,8 @@
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail
 CONFIG=$1; OUT=$2; shift 2
-cd /srv/disk00/ctadler/tsfm-adapt
+REPO=${TSFM_REPO:-$SLURM_SUBMIT_DIR}
+set -a; . "$REPO/configs/cluster/${TSFM_CLUSTER:-markov2}.env"; set +a  # paths: docs/CONTRACTS.md §1
+cd "$REPO"
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONUNBUFFERED=1
-exec /scratch/ctadler/venvs/tsfm-adapt/bin/python -m tsfm_adapt.timing.cli arima "$CONFIG" --out "$OUT" "$@"
+exec "$TSFM_PYTHON" -m tsfm_adapt.timing.cli arima "$CONFIG" --out "$OUT" "$@"

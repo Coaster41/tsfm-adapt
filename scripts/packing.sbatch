@@ -9,9 +9,11 @@
 #SBATCH --time=6:00:00
 #SBATCH --output=logs/%x-%j.out
 set -euo pipefail
-export HF_HOME=/scratch/ctadler/.cache HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1
-PYINC=/scratch/ctadler/.cache/uv-python/cpython-3.12.13-linux-x86_64-gnu/include/python3.12
+REPO=${TSFM_REPO:-$SLURM_SUBMIT_DIR}
+set -a; . "$REPO/configs/cluster/${TSFM_CLUSTER:-markov2}.env"; set +a  # paths: docs/CONTRACTS.md §1
+export HF_HOME HF_HUB_OFFLINE PYTHONUNBUFFERED=1
+PYINC=$TSFM_PYINC
 export C_INCLUDE_PATH=$PYINC CPLUS_INCLUDE_PATH=$PYINC
-cd /srv/disk00/ctadler/tsfm-adapt
+cd "$REPO"
 nvidia-smi
-exec /scratch/ctadler/venvs/tsfm-adapt/bin/python scripts/packing_bench.py "$@"
+exec "$TSFM_PYTHON" scripts/packing_bench.py "$@"

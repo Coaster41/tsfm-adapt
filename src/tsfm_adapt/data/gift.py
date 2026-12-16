@@ -19,13 +19,11 @@ import numpy as np
 from gluonts.time_feature import get_seasonality, norm_freq_str
 from pandas.tseries.frequencies import to_offset
 
-GIFT_ROOT = Path(
-    os.environ.get(
-        "GIFT_EVAL", "/srv/disk00/ctadler/uni2ts/datasets/giftevaltest"
-    )
-)
+from tsfm_adapt.settings import get_settings
 
-DATASET_PROPERTIES = Path("/srv/disk00/ctadler/gift-eval/notebooks/dataset_properties.json")
+# Paths from configs/cluster/<cluster>.env (docs/CONTRACTS.md §1); $GIFT_EVAL still overrides.
+GIFT_ROOT = get_settings().gift_eval
+DATASET_PROPERTIES = get_settings().gift_dataset_properties
 # gift-eval notebooks' ``pretty_names`` (dataset key -> dataset_properties key)
 PRETTY_NAMES = {
     "saugeenday": "saugeen",
@@ -89,7 +87,9 @@ class GiftDataset:
         import json
 
         key = self.name.split("/")[0].lower()
-        props = json.loads(DATASET_PROPERTIES.read_text()) if DATASET_PROPERTIES.exists() else {}
+        if not DATASET_PROPERTIES.exists():  # a silent None would change FlowState's scale factor
+            raise FileNotFoundError(DATASET_PROPERTIES)
+        props = json.loads(DATASET_PROPERTIES.read_text())
         return props.get(PRETTY_NAMES.get(key, key), {}).get("domain")
 
     def task_kwargs(self) -> dict:

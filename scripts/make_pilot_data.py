@@ -1,4 +1,4 @@
-"""Build the pilot datasets (D) under $TSFM_DATA (default /scratch/ctadler/tsfm-adapt-data/pilot).
+"""Build the pilot datasets (D) under $TSFM_DATA (configs/cluster/<cluster>.env).
 
     nar_pos   positive control: seasonal nonlinear AR (tsfm_adapt.data.synthetic), seed 0;
               also writes the Monte-Carlo oracle's test metrics (noise floor) into the meta.
@@ -23,6 +23,7 @@ from tsfm_adapt.data.custom import DATA_ROOT, ArrayDataset, save_dataset
 from tsfm_adapt.data.synthetic import NonlinearAR
 from tsfm_adapt.data.windows import SplitSpec, eval_windows, train_pool_size
 from tsfm_adapt.metrics import evaluate
+from tsfm_adapt.settings import get_settings
 
 LEVELS = [round(0.1 * i, 1) for i in range(1, 10)]
 CONTEXT = 512
@@ -98,7 +99,7 @@ def make_dysts(workers: int) -> dict:
 
 # ------------------------------------------------------------------ ECG
 
-ECG_RAW = Path("/scratch/ctadler/tsfm-adapt-data/raw/mitdb")
+ECG_RAW = get_settings().mitbih_raw
 ECG_FS_IN, ECG_FS, ECG_SERIES_S, ECG_H = 360, 60, 300, 60
 
 

@@ -2,14 +2,14 @@
 weights ``mldi-lab/Kairos_{10m,23m,50m}``, Apache-2.0).
 
 The authors' code pins ``transformers~=4.56``; this venv has transformers 5. Their
-vendored T5 stack is imported unchanged (clone at ``/scratch/ctadler/src_ext/kairos``,
+vendored T5 stack is imported unchanged (clone at ``$KAIROS_SRC``,
 on the path via a ``.pth`` file) behind a few shims for names transformers 5 removed
 (``find_pruneable_heads_and_indices``/``prune_linear_layer``/``model_parallel_utils``,
 ``get_head_mask``, ``invert_attention_mask``) and list-valued ``_tied_weights_keys``. The
 model is built directly (eager attention, no meta-device init) and the safetensors loaded
 with ``strict=False``: the only missing keys are ``{encoder,decoder}.embed_tokens``, which
 are the same tensor as ``shared`` by construction. Checked on CPU against the authors'
-code under transformers 4.56.2 (separate venv ``/scratch/ctadler/venvs/kairos-ref``):
+code under transformers 4.56.2 (separate venv ``kairos-ref``, markov-2 only):
 max abs diff 7.6e-6 on values ~50 (see gate C4).
 
 ``forward`` replicates the GIFT-Eval replication notebook (``gift-eval/notebooks/kairos.ipynb``):
@@ -48,9 +48,10 @@ from torch import nn
 from torch.nn import functional as F
 
 from tsfm_adapt.models.base import ForecastAdapter, block_teacher_forcing
+from tsfm_adapt.settings import get_settings
 
 KAIROS_CONTEXT = 2048
-HF_HOME = os.environ.get("HF_HOME", "/scratch/ctadler/.cache")
+HF_HOME = str(get_settings().hf_home)  # $HF_HOME still overrides (docs/CONTRACTS.md §1)
 
 
 def _shim_transformers() -> None:

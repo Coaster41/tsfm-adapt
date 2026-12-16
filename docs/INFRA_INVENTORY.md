@@ -805,33 +805,27 @@ These literals come from a grep over `src/`, `scripts/`, `configs/`, `tests/` an
 
 ## 8. Git
 
-- `git status`: branch `main`, tracking `origin/main`. No modified tracked files. **Untracked:** `results/diag4096/`, `results/pilot/{arima,claims,pctrl}/`, `results/r3/cadence/claims/`, `results/r3/cadence_div10/`, `results/r3/gates/{c1,c1_v1,c1_v2,c1_v3,c2,c3,c3_div10,c5,c6,c6_div10}/`, `results/r3/packing/tmp/` (raw rows, claims and streams; git-ignored by intent or simply never added).
-- Remote: `origin git@github.com:Coaster41/tsfm-adapt.git` (fetch and push).
-- `ssh -T git@github.com`: "Hi Coaster41! You've successfully authenticated, but GitHub does not provide shell access."
-- `git push --dry-run origin main`: `2b19479..de4ab22  main -> main`. **A push would succeed as a fast-forward.** Nothing was pushed.
-- The 16 unpushed commits (`origin/main..HEAD`, newest first):
-  1. `de4ab22` diag4096 report: frozen rules evaluated (patience 6; cap 2000@4096, 5000@32768 via cost check; 3-pt grid), not applied
-  2. `1a90633` diag4096 report + cost projection scripts; frozen rules wired in (ecg validation-only, hygiene asserted at load)
-  3. `0c2b1b3` DECISIONS: diag4096 rule interpretations vi-vii (cost-check context, no-patience-passes fallback), before any rule input was computed
-  4. `ecb7af7` DECISIONS: diag4096 decision rules frozen before results (verbatim + interpretations)
-  5. `8a9d30f` diag4096 pre-freeze diagnostic: separate loop (v5 sampler, index stream, cap snapshots, no-early-stop option), Arms A/B/C configs, preemption-safe workers
-  6. `1438086` Gate D: pilot report (go criterion PASS), positive-control diagnostic, handoff
-  7. `1eca5ca` Pilot: breakdown tables (LR edge, step cap, references); positive-control long-run diagnostic phase
-  8. `f61313c` Training pool starts at each series' first observed value (electricity/H all-NaN contexts); zero-weight unobserved contexts; rerun pilot negative control
-  9. `11ebbfb` DECISIONS: normalization audit (no double RevIN)
-  10. `640c14a` FT loss: per-window scale floor max(mean|ctx|, 0.1 mean|target|) (electricity/H zero-context windows); rerun pilot negative control
-  11. `fc1c749` A8 round-3 grid cost (1,049 A5000 GPU-h; split scenario), Phase B r3 done
-  12. `322b611` A4 packing and A5 cadence summaries; gate log
-  13. `a266dd5` Round 3 gates C1-C6 summarised (C1/C5 pass, C2/C3 long-horizon caveats, C6 rerun on /100 rule); pilot launched
-  14. `d12b959` Round 3: Chronos-3 deterministic training (SDPA math), LR rule centre=lr_div/100 after C6, A5 cadence config, gate/pilot report scripts
-  15. `7ddf7e8` Round 3 gates A1/A2/C4-parity/B2/A6/A7: LR range test + rule, Moirai NaN fix, FlowState fp32, ARIMA caps, storage I/O, pilot data generator, protocol phases
-  16. `ca96b37` Round 3: FlowState r1.1 + Kairos adapters, teacher forcing, two-checkpoint loop, nested budgets, LR range test, ZS parity gate
+*Updated 2026-12-16.*
+
+- `git status`: branch `main`, in sync with `origin/main` at `67c871a`. Working tree clean: no modified or untracked files.
+- Remote: `origin git@github.com:Coaster41/tsfm-adapt.git` (fetch and push). SSH auth to GitHub works (`ssh -T` authenticates as Coaster41).
+- **Nothing unpushed.** The 16 earlier commits (`ca96b37` … `de4ab22`) are on `origin/main`, along with two cleanup commits:
+  - `e34998f` docs: v6 protocol/plan, v6.2 amendments, work split, this inventory and other new docs; `DECISIONS.md` renamed to `DECISIONS_OLD.md`; new ignore rules.
+  - `67c871a` results: claim files and summaries for diag4096, pilot (arima, pctrl), r3 cadence/cadence_div10 and r3 gates c1–c6.
+- **What is tracked under `results/`:** claim files (`*/claims/`), summaries (`summary.md/json`, `summary/*.{md,csv,json}`), `r3/packing/{rows.jsonl,summary.md}`, and `results/timing/summary/*.parquet` (the one parquet exception).
+- **What is ignored under `results/`** (`.gitignore`), and lives only on disk:
+  - `results/**/*.parquet`: all row files (`*/rows/`, `*/superseded/`, `pilot/superseded_elec_{loss,nan}/`).
+  - `results/**/*.parquet.*`: superseded copies such as `gates/c1_v2/superseded/*.parquet.v2`.
+  - `results/**/streams/`: diag4096 index-stream `.npy` dumps (about 49 MB across arms A/B/C).
+  - `results/**/tmp/`: scratch output such as `r3/packing/tmp/*.json`.
+  - `results/**/raw/`.
+- **Stale references:** `README.md:24` and comments in `scripts/gate_report.py`, `scripts/diag4096_report.py`, `src/tsfm_adapt/finetune/lr_range.py` and `src/tsfm_adapt/models/kairos.py` still name `DECISIONS.md`, which no longer exists. Nothing reads the file, so nothing breaks.
 
 ---
 
 ## What I could not determine, and why
 
-1. **Protocol v6.** It is not on disk, so §7 is checked against v5. Any v6 change to §2.4, §3.4, §4.2, §4.3 or §5.5 is not reflected.
+1. **Protocol v6.** It was not on disk when §7 was written, so §7 is checked against v5. v6 is now in `docs/protocol-v6.md` (plus `docs/protocol-v6.2-amendments.md`), but §7 has not been re-checked against it. Any v6 change to §2.4, §3.4, §4.2, §4.3 or §5.5 is not reflected.
 2. **NAS behaviour across hosts.** The rename and O_EXCL atomicity tests were single-host (markov-2). Multi-client behaviour from Denali, including NFS attribute caching (`actimeo` defaults) delaying the visibility of another host's DONE files, was not tested.
 3. **Denali specifics:** node OS and Python, CUDA driver, apptainer availability, NAS mount options and throughput from Denali, outbound mail, and Blackwell step times. No access from here.
 4. **Cold-cache numbers.** Page caches could not be dropped without root, so the NAS read and `import torch` timings after the copy are partly warm.

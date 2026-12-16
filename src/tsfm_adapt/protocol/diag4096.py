@@ -35,6 +35,8 @@ import numpy as np
 import pandas as pd
 import torch
 
+from tsfm_adapt.settings import REPO_ROOT
+
 from tsfm_adapt.data.windows import Windows
 from tsfm_adapt.finetune.loop import Chunker, FTResult, _loader, _sync, _train_step, val_loss
 from tsfm_adapt.finetune.methods import apply_method
@@ -239,7 +241,9 @@ def entities(data: Data) -> np.ndarray:
     if info is None:
         import json
 
-        p = Path("/scratch/ctadler/tsfm-adapt-data/pilot") / f"{_dkey(data.task.name)}.json"
+        from tsfm_adapt.settings import get_settings
+
+        p = get_settings().pilot_data / f"{_dkey(data.task.name)}.json"
         info = json.loads(p.read_text()).get("series_info") if p.exists() else None
     if info and "record" in info[0]:
         assert len(info) == len(data.ds.series)
@@ -257,8 +261,11 @@ def coverage(stream: np.ndarray, upto_step: int, train: Windows, ent: np.ndarray
             "series_seen": int(len(np.unique(train.series_idx[s]))) if len(s) else 0}
 
 
+PILOT_CELLS = REPO_ROOT / "results" / "pilot" / "summary" / "cells.csv"
+
+
 def _pilot_lr(model: str, method: str, ds: str, budget: int) -> float:
-    c = pd.read_csv("results/pilot/summary/cells.csv")
+    c = pd.read_csv(PILOT_CELLS)
     r = c[(c.model == model) & (c.method == method) & (c.ds == ds) & (c.budget == budget)]
     return float(r.selected_lr.iloc[0])
 
@@ -287,7 +294,7 @@ def diag_tasks(cfg: dict) -> list[dict]:
             for meth in (["full"] if is_task_shaped(m) else arm.get("methods", cfg.get("methods", ["head", "lora", "full"]))):
                 lis, src = arm["lr_idx"], "grid"
                 if lis == "pilot":  # the pilot-selected LR; index mapped from the 3-point to the 5-point grid
-                    c = pd.read_csv("results/pilot/summary/cells.csv")
+                    c = pd.read_csv(PILOT_CELLS)
                     r = c[(c.model == m) & (c.method == meth) & (c.ds == _dkey(d["name"])) & (c.budget == arm["budget"])]
                     lis, src = [int(r.lr_index.iloc[0]) + 1], "pilot"
                 elif lis == "armA3":  # Arm A's 3-point selection (needs Arm A rows)

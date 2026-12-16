@@ -34,8 +34,8 @@ first 100 steps set to NaN (left padding) and 1 row with interior NaNs.
 Writes results/gates/c4_parity.json and results/gates/c4_parity.md. With ``--models`` only
 those entries are recomputed; other entries already in the JSON are kept.
 
-    HF_HOME=/scratch/ctadler/.cache HF_HUB_OFFLINE=1 CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=8 \
-        /scratch/ctadler/venvs/tsfm-adapt/bin/python scripts/check_zs_parity.py [--models a,b]
+    set -a; . configs/cluster/markov2.env; set +a
+    CUDA_VISIBLE_DEVICES="" OMP_NUM_THREADS=8 "$TSFM_PYTHON" scripts/check_zs_parity.py [--models a,b]
 """
 
 from __future__ import annotations
