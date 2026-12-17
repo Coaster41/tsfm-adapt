@@ -1,0 +1,46 @@
+{
+ "gpu": "NVIDIA RTX A5000",
+ "models": "chronos2-28m,toto2-22m,chronos2-120m",
+ "steps": 40,
+ "solo_wall_s": 26.76434564590454,
+ "solo_repeatable": true,
+ "solo_mismatch": [],
+ "packed": {
+  "2": {
+   "bit_identical": true,
+   "mismatch": [],
+   "slowdown_wall": 0.8905627245400725,
+   "slowdown_train": {
+    "chronos2-28m": 0.9574812073145803,
+    "toto2-22m": 0.9996435954613202,
+    "chronos2-120m": 1.1247992393781818
+   },
+   "throughput_gain": 2.2457710668643713,
+   "max_mem_gb": 2.94649856
+  },
+  "3": {
+   "bit_identical": true,
+   "mismatch": [],
+   "slowdown_wall": 1.0088240726466389,
+   "slowdown_train": {
+    "chronos2-28m": 1.0611729720176022,
+    "toto2-22m": 0.9825368075515314,
+    "chronos2-120m": 1.4478710769262404
+   },
+   "throughput_gain": 2.9737593316241284,
+   "max_mem_gb": 2.94649856
+  },
+  "4": {
+   "bit_identical": true,
+   "mismatch": [],
+   "slowdown_wall": 1.209598616584351,
+   "slowdown_train": {
+    "chronos2-28m": 1.2731765550557501,
+    "toto2-22m": 1.0219766161794965,
+    "chronos2-120m": 2.0011710544036303
+   },
+   "throughput_gain": 3.306882088948769,
+   "max_mem_gb": 2.94649856
+  }
+ }
+}

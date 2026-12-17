@@ -1,0 +1,61 @@
+Bootstrap: docker
+From: ubuntu@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+# ubuntu:24.04, digest pinned 2026-12-16. Built by container/build.sh (never by hand): it stages
+# the three source trees with `git archive <commit>` and the uv binary into $STAGE first.
+#
+# The image is the environment only. Project code comes from a release ($NAS_ROOT/releases/<sha>/),
+# put on PYTHONPATH by the runner. Model weights come from HF_HOME (bind-mounted). GPU driver via --nv.
+
+%files
+    {{ STAGE }}/uv /opt/uv/uv
+    {{ STAGE }}/requirements.lock /opt/env/requirements.lock
+    {{ STAGE }}/requirements.in /opt/env/requirements.in
+    {{ STAGE }}/src_ext /opt/src_ext
+    {{ STAGE }}/build_info.json /opt/env/build_info.json
+
+%post
+    set -eu
+    export DEBIAN_FRONTEND=noninteractive
+    # gcc + libc headers: Triton/inductor compile their launchers at run time (Chronos-3).
+    # git: only for the pinned Timestral install below. util-linux gives flock.
+    apt-get update -qq
+    apt-get install -y -qq --no-install-recommends ca-certificates gcc libc6-dev git util-linux procps rsync >/dev/null
+    rm -rf /var/lib/apt/lists/*
+
+    export UV_PYTHON_INSTALL_DIR=/opt/python UV_NO_CACHE=1 UV_PYTHON_PREFERENCE=only-managed
+    /opt/uv/uv python install {{ PYVER }}
+    PY=$(/opt/uv/uv python find {{ PYVER }})
+    /opt/uv/uv venv /opt/venv --python "$PY"
+    # Exact, hash-checked environment (the lock is `uv pip freeze` of the validated markov-2 venv).
+    /opt/uv/uv pip sync --python /opt/venv/bin/python --require-hashes /opt/env/requirements.lock
+    # Timestral is a git dependency (pinned commit; VCS installs cannot carry hashes).
+    /opt/uv/uv pip install --python /opt/venv/bin/python --no-deps \
+        "timestral @ git+https://github.com/mistralai/timestral.git@a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff"
+
+    SP=$(/opt/venv/bin/python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
+    echo /opt/src_ext/uni2ts/src     > "$SP/zz_uni2ts_local.pth"
+    echo /opt/src_ext/kairos         > "$SP/zz_kairos_local.pth"
+    echo /opt/src_ext/granite-tsfm   > "$SP/zz_granite_tsfm_local.pth"
+    /opt/venv/bin/python -m compileall -q /opt/src_ext >/dev/null || true
+
+    INC=$(/opt/venv/bin/python -c "import sysconfig; print(sysconfig.get_paths()['include'])")
+    test -f "$INC/Python.h"
+    echo "$INC" > /opt/env/pyinc
+    /opt/uv/uv pip freeze --python /opt/venv/bin/python > /opt/env/freeze.txt
+
+%environment
+    export PATH=/opt/venv/bin:$PATH
+    export TSFM_PYTHON=/opt/venv/bin/python
+    export TSFM_PYINC=$(cat /opt/env/pyinc)
+    export C_INCLUDE_PATH=$TSFM_PYINC CPLUS_INCLUDE_PATH=$TSFM_PYINC
+    export UNI2TS_SRC=/opt/src_ext/uni2ts/src KAIROS_SRC=/opt/src_ext/kairos GRANITE_TSFM_SRC=/opt/src_ext/granite-tsfm
+    export TSFM_IN_IMAGE=1 PYTHONNOUSERSITE=1 PYTHONUNBUFFERED=1
+
+%runscript
+    exec /opt/venv/bin/python "$@"
+
+%test
+    /opt/venv/bin/python -c "import torch, peft, chronos, timesfm, gluonts, uni2ts, tsfm, tsfm_public; print('torch', torch.__version__, torch.version.cuda)"
+
+%labels
+    org.tsfm-adapt.purpose main-grid environment (C1/C3)

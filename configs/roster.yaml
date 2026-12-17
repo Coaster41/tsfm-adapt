@@ -1,0 +1,157 @@
+# Roster checkpoints with pinned revisions (spec §1.3, R4-E9). Written by
+# `python -m tsfm_adapt.runner.hfcache sync`; the NAS copy is $NAS_ROOT/hf_cache (flat hub layout,
+# HF_HUB_CACHE = HF_HOME), per-file sha256 in $NAS_ROOT/hf_cache/manifests/<repo>@<revision>.json.
+# Source: the local cache every gate/pilot run used (/scratch/ctadler/.cache); one snapshot per model.
+models:
+  chronos2-28m:
+    hf_repo: autogluon/chronos-2-small
+    ref: main
+    revision: ddec01313e50b6bc58ebaa92ede81bc24a3d9f9a
+    bytes: 111752896
+    n_files: 4
+    manifest_sha256: e6c3e95f88653ade37ab8c8482576c4433e3bb8eb324526c4ee7ae84ec091c8c
+    part2: true
+  chronos2-120m:
+    hf_repo: amazon/chronos-2
+    ref: main
+    revision: 29ec3766d36d6f73f0696f85560a422f50e8498c
+    bytes: 477940831
+    n_files: 4
+    manifest_sha256: e542587f6b2e2322628ca3c5524ce90dda1f005db2a06d11ce9a90767a6c611f
+    part2: false
+  chronos2-synth:
+    hf_repo: autogluon/chronos-2-synth
+    ref: main
+    revision: 3607918a9fd027d5c465d8213e46b98e2c041cea
+    bytes: 475964339
+    n_files: 2
+    manifest_sha256: 23acdbd2586901ec1057a2eb77eba8575b72ddb3c3b5d49ab950afdd797dc6eb
+    part2: false
+  chronos3-25m:
+    hf_repo: amazon/chronos-3-tiny
+    ref: main
+    revision: 2e83f1493447bff4ff28c9e810298afca3d52273
+    bytes: 49528268
+    n_files: 5
+    manifest_sha256: 3b4db459d9545d94309972d9eb79392751282d01a2dcc175b0f9b9cec70ec8c9
+    part2: true
+  chronos3-46m:
+    hf_repo: amazon/chronos-3-mini
+    ref: main
+    revision: 5cb6b99d5bc3d8c2817dd54045e683835aba4746
+    bytes: 92910396
+    n_files: 5
+    manifest_sha256: 714501086cafbbab47f077285233892dc158e76c1b9c322b79f1c23e60f568f8
+    part2: false
+  chronos3-156m:
+    hf_repo: amazon/chronos-3-small
+    ref: main
+    revision: 807c03969daac1d7048aa2af2b7dadcee11d4747
+    bytes: 311353095
+    n_files: 5
+    manifest_sha256: 771451abe1da74559a03519123c99eb7ce014303fc7c87b60895f1899a72a4a5
+    part2: false
+  toto2-4m:
+    hf_repo: Datadog/Toto-2.0-4m
+    ref: main
+    revision: 8306a9801cf98c0f5ffe4b2dcc8f496e616d84d9
+    bytes: 16592441
+    n_files: 4
+    manifest_sha256: 043be0ccb465c1707ee54a04efcf859da98c38ef34a383fb4eaa85772f3b26a0
+    part2: false
+  toto2-22m:
+    hf_repo: Datadog/Toto-2.0-22m
+    ref: main
+    revision: 685e4ae3e2be8d8998025e53dd98e7fdcb296a89
+    bytes: 87678859
+    n_files: 4
+    manifest_sha256: 332690995449f5ee7f4c809ac22fc1fba58a8f3001006eb83b169770cc66c7bc
+    part2: true
+  toto2-313m:
+    hf_repo: Datadog/Toto-2.0-313m
+    ref: main
+    revision: a7bab288f5e95f8606f8306f86659357e1c001ef
+    bytes: 1250773057
+    n_files: 4
+    manifest_sha256: 43d392d845cb5769cce260f8cff083f4402b15269ab9b4ee0e6ace0f53957108
+    part2: false
+  timestral-5m:
+    hf_repo: mistralai/Timestral-5M
+    ref: main
+    revision: bdd20cfc15a3fea0e4cb5ccef37f8d3ca7aa335f
+    bytes: 20852624
+    n_files: 5
+    manifest_sha256: b03fa024d5c2c6073e5af6e3aabd950b1c00108d242ecd4db480cbdff6cb8a47
+    part2: true
+  timestral-28m:
+    hf_repo: mistralai/Timestral-28M
+    ref: main
+    revision: 49b26409ac87b5935539a5d8ffe7f397b720db47
+    bytes: 111305191
+    n_files: 5
+    manifest_sha256: e8898ecd02da6f5ddef167ce8f707e6bfa7c68c7a5858e01cfccba9402fc9e7f
+    part2: true
+  timestral-123m:
+    hf_repo: mistralai/Timestral-123M
+    ref: main
+    revision: 5a147287addda85f6acd8da3fb8858fe9af7e8f7
+    bytes: 490454748
+    n_files: 5
+    manifest_sha256: 93efc2978fe7f51704a3560885ba5cc5e3bc1fe807479eb111953df5d5e1bbf1
+    part2: true
+  timestral-209m:
+    hf_repo: mistralai/Timestral-209M
+    ref: main
+    revision: 9874d252ab0aae16f7f7c999f98f98d6ad7d8365
+    bytes: 837282703
+    n_files: 5
+    manifest_sha256: 2305521a6c5fcb3f340f5861e8c81857512f8b0dba31fe613e6205af93c50870
+    part2: true
+  flowstate-r1.1:
+    hf_repo: ibm-granite/granite-timeseries-flowstate-r1
+    ref: r1.1
+    revision: b80e0f1b1c2d90edebe3d4f243ad046a3f935daa
+    bytes: 74122251
+    n_files: 4
+    manifest_sha256: 4b980bb5689e54fbc15b1ddd61e2bbe955e39c893a181326f60ea5b68dde096b
+    part2: true
+  moirai2-11m:
+    hf_repo: Salesforce/moirai-2.0-R-small
+    ref: main
+    revision: 30f43ff08c8494f4943ae1521e9d4e94a0fbb389
+    bytes: 45562804
+    n_files: 4
+    manifest_sha256: 8147feb2f1047629d223852cdc1792608f1acf927fa32ba76b09b6a1f30fbdbe
+    part2: true
+  kairos-23m:
+    hf_repo: mldi-lab/Kairos_23m
+    ref: main
+    revision: 5123edcc9d6ee6f495bef78ec9fb63bb00ce878d
+    bytes: 92034611
+    n_files: 4
+    manifest_sha256: 26fce3087146a75f6721f0b24c4054aebe26e0d9e4e9f953d1ed61ed97291a9e
+    part2: true
+  tirex2-83m:
+    hf_repo: NX-AI/TiRex-2
+    ref: main
+    revision: 352636173653592b6dceb3fbeee9224ca97952a9
+    bytes: 710733999
+    n_files: 9
+    manifest_sha256: 2ca7ae0c1e779a3eb7ac8fd5c1352bc3fb61e8b272ba9f7f3552c14b32971a35
+    part2: false
+  timesfm25-200m:
+    hf_repo: google/timesfm-2.5-200m-pytorch
+    ref: main
+    revision: 1d952420fba87f3c6dee4f240de0f1a0fbc790e3
+    bytes: 925185594
+    n_files: 4
+    manifest_sha256: 1f61a15565b22f1699a2bb39a36f6a8ad9bae1fb89dcfc56a6e34111a2ee084f
+    part2: false
+  timesfm3-331m:
+    hf_repo: google/timesfm-3.0-pytorch
+    ref: main
+    revision: 297aa8f81ab7e152fa70c00de64e2da596d50572
+    bytes: 1322910491
+    n_files: 5
+    manifest_sha256: 9e33131fe3ee2ac97ba1a5d8a56110ee0c962e8acd2b215d0fe8616ef79a10cf
+    part2: false
