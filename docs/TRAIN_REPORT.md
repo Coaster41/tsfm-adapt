@@ -1,5 +1,7 @@
 # Train worktree report (2026-12-16)
 
+> **M10 update:** see `docs/TRAIN_REPORT_M10.md`. It supersedes the outputs/F6/D14 rows below and answers questions 1–8 of §4.
+
 Branch `claude/train-worktree-impl-a0105c` (the `train` session); nothing pushed. Run with `PYTHONPATH=src`.
 CPU tests: `tests/test_train_executor.py` (21) + the existing suite: **67 passed, 3 skipped** (the GPU file).
 GPU: `tests/test_train_gpu.py`, one end-to-end cell per method (chronos2-28m): **3 passed** (81 s).
