@@ -54,3 +54,8 @@ pre-grid throughput and will correct itself.
    `submit resubmit <name> --partition datalab.p` once a datalab chain finishes (≤ 4 total).
 4. Smoke outputs (`$NAS_ROOT/smoke`, `smoke_b`, `smoke_rq`, ~tens of GB) and `/scratch/ctadler/tsfm-local/lead_det*`: delete when you agree.
 5. Denali models are not probed for eval batch (default 128) and the electricity_h low-LR edge persists (watch cap/LR-edge alerts).
+
+**Update 12-17 05:31.** toto2-313m ran out of memory at k = 2 on real data: 10 runs, two processes at 10–12.5 GiB each on a 23.5 GiB A5000;
+the probe's 6.4/9.2 GB peaks were too low. The k = 2 chains (43951, 43953–55, 43960–63, 43967, 43969) are cancelled and the
+work is resubmitted at k = 1 (`m2t313k1-*`: datalab 43978–43982, low 43983–43987); frozen batch config unchanged. Total now about
+323 GPU-h expected. The b4096 elements stuck on low.p (8–12) were moved to datalab.p as 43975; 43948 waits on 43947 and 43975.
