@@ -10,6 +10,9 @@ pandas/pyarrow imported lazily) so the runner and monitor can import them withou
 - ``runspec``   RunSpec / CellSpec, run IDs, protocol rows (M1)
 - ``outputs``   per-run directory, DONE schema, forecast files, run record, atomic publish
 - ``status``    heartbeat, job-event and attempt-marker schemas (runner writes, monitor reads)
+- ``sidecar``   ΔW and adapter areas outside the run directories (M10) and the fp32 supersession markers
+
+Writers set ``schema_version`` themselves; callers never pass it (M10).
 """
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: forecasts float16 q/s_w + s_w (M10); no deployed file; ΔW/adapters out of run dirs

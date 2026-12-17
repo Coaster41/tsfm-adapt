@@ -1,0 +1,52 @@
+{
+ "C": 2048,
+ "b_eff": {
+  "64": 64,
+  "512": 512,
+  "4096": 4096,
+  "32768": 32768
+ },
+ "budgets_run": [
+  4096
+ ],
+ "code_hash": "efacbe8bc9cf7bf135f88e5bf5560ea7a711a6a7",
+ "dataset_id": "ppg_dalia",
+ "dropped": {
+  "all_nan": 0,
+  "duplicate_series": 0,
+  "shorter_than_3H": 0
+ },
+ "frozen_sha256": "7f9875043a70144698e3d0f9e3c1a11411dfad5b1922f364c57622e816653cae",
+ "halves": "entity",
+ "length_max": 18000,
+ "length_median": 18000,
+ "length_min": 18000,
+ "licence": "CC BY 4.0 (UCI)",
+ "mase_season": 1,
+ "model_season": 1,
+ "n_entities": 15,
+ "n_entities_testsub": 15,
+ "n_pool_windows": 6579425,
+ "n_pool_windows_full": 6579425,
+ "n_read": 425,
+ "n_sealed_series": 425,
+ "n_series": 425,
+ "n_sigval": 4096,
+ "n_test_dropped": 0,
+ "n_test_unseen": 0,
+ "n_test_unseen_sampled": 0,
+ "n_test_windows": 8500,
+ "n_test_windows_sampled": 8500,
+ "n_unseen_entities": 0,
+ "n_val_dropped": 0,
+ "n_val_windows": 8500,
+ "n_valsub": 512,
+ "n_windows_ctx2048": 5734525,
+ "processed_sha256": "b735b765fdc4b55470cc8c2667d9b3b6873c8189616dbf9cc446852d9c072e0e",
+ "seconds": 27.9,
+ "testsub": "all",
+ "trimmed_trailing_nan": 0,
+ "unseen_considered": false,
+ "unseen_eligible": false,
+ "w": 20
+}

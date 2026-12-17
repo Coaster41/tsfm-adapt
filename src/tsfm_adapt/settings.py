@@ -120,6 +120,12 @@ class NasLayout:
     @property
     def sealed_holdout(self) -> Path: return self.sealed / "holdout"
     @property
+    def deltaw(self) -> Path: return self.results / "deltaw"     # M10 sidecar areas (contracts.sidecar)
+    @property
+    def adapters(self) -> Path: return self.results / "adapters"
+    @property
+    def superseded(self) -> Path: return self.results / "superseded"  # fp32 markers
+    @property
     def status(self) -> Path: return self.root / "status"        # heartbeats, job records (§5)
 
     def release(self, git_sha: str) -> Path:
@@ -127,7 +133,8 @@ class NasLayout:
 
     def create(self) -> None:
         for p in (self.raw, self.processed, self.frozen, self.hf_cache, self.releases, self.envs, self.jobs,
-                  self.runs, self.sealed_unseen_dev, self.sealed_holdout, self.status):
+                  self.runs, self.sealed_unseen_dev, self.sealed_holdout, self.deltaw, self.adapters,
+                  self.superseded, self.status):
             p.mkdir(parents=True, exist_ok=True)
 
 

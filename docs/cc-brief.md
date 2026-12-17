@@ -1,6 +1,6 @@
 # CC implementation brief (tsfm-adapt main grid) — read this instead of the full spec
 
-Condensed from `protocol-v6.md` + `protocol-v6.2-amendments.md` (2026-12-16) for the coding sessions. It holds everything the code needs. **Do not read the full plan, spec or reviews up front.** When a detail is missing here, open only that section: `grep -n "^## §5" docs/v6/protocol-v6.md` etc. Amendments (M1–M9) win over the spec.
+Condensed from `protocol-v6.md` + `protocol-v6.2-amendments.md` (2026-12-16) for the coding sessions. It holds everything the code needs. **Do not read the full plan, spec or reviews up front.** When a detail is missing here, open only that section: `grep -n "^## §5" docs/v6/protocol-v6.md` etc. Amendments (M1–M10) win over the spec.
 
 ## Rules
 - Never read or print test metrics; QA uses validation and status fields only.
@@ -69,6 +69,13 @@ Keys: draw `{dataset}|budget|{seed}`; unseen `{dataset}|unseen`; valsub `{datase
 
 ## Automated checks the code must support (§13.1, §14)
 Each run writes hashes of its train-index, validation and test sets. Manifest test per (dataset, seed): prefix nesting across budgets; max training target index < validation start; no unseen entity in train/validation; one test hash per dataset across clusters; one draw hash across models; draw hashes distinct across seeds; sampler-stream hashes distinct across seeds. Packed vs unpacked bit-identical; duplicate completions bit-identical.
+
+## M10 (12-16 23:16; contracts schema 2, see CONTRACTS §4, §4a)
+- **Forecasts:** float16 of q / s_w + float32 s_w `[n]` (`.scale.npy`), s_w = max |q| per window over levels and steps (1 if 0); never the loss scale. No separate deployed file; diverged runs write no forecasts. L1 ZS rows = union of seeds 0–2 draws at the largest run budget, sorted by pool id.
+- **ΔW/adapters:** staged on node-local disk, never in run dirs; after selection only the selected LR (seed 0) + seeds 1–2/replacements move to NAS `results/deltaw/`, `results/adapters/` (own MANIFEST). No head-only ΔW. Full-FT ΔW fp32, Part 2 models, 4096/32768. **D14 checkpoints off.** Storage not binding; 1.5 TB ceiling and 1.5× assertion stand.
+- **fp32:** the bf16 cell stops; `results/superseded/<model>__<dataset>__<method>.json` marks the triple; `fp32_followup` cells rerun every budget of it; analysis uses fp32 (and fp32 ZS) for that triple.
+- **Other:** `HF_HUB_CACHE=${HF_HOME}`; writers set `schema_version`; replacement seeds 3–4 own draws; `test_unsampled` not encrypted (blocked in analysis until `dev-AB-final`); micro-batch 32 for training, eval batch per (model, C) from an OOM probe (FlowState 32); FlowState scale factor = pilot's for `S`, same rule for `3T`/`B`; LR range test text = the repo procedure (m4_hourly, 140 steps, 1e-6→10, 1.5× EMA); data deviations 1–8 accepted, C rule literal.
+- **Early start:** markov-2 grid starts before 12-18 after a training-protocol freeze tag; the rest freezes 12-18. `configs/roster.yaml` is owned by the lead.
 
 ## Where the rest lives
 Statistics, hypotheses, signals, recalibration, Part 2 analysis: spec §6–§12 (not needed for the training code). Pointers: §4.2 adapter table (+ M8), §6.5 recalibration, §7.0 reference corpus, §12.6 C7a, §13 checks, §14 gates.

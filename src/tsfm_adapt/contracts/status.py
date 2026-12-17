@@ -83,7 +83,7 @@ def job_event_path(status_root: Path, cluster: str, key: str, event: str, restar
 
 
 def write_heartbeat(status_root: Path, hb: dict) -> None:
-    missing = HEARTBEAT_FIELDS - hb.keys()
+    missing = HEARTBEAT_FIELDS - {"schema_version"} - hb.keys()  # the writer sets schema_version
     if missing:
         raise ValueError(f"heartbeat missing {sorted(missing)}")
     p = heartbeat_path(status_root, hb["cluster"], hb["job_key"])
@@ -95,7 +95,7 @@ def write_heartbeat(status_root: Path, hb: dict) -> None:
 
 def write_job_event(status_root: Path, ev: dict) -> Path:
     req = JOB_END_FIELDS if ev.get("event") == "end" else JOB_EVENT_FIELDS
-    missing = req - ev.keys()
+    missing = req - {"schema_version"} - ev.keys()  # the writer sets schema_version
     if missing:
         raise ValueError(f"job event missing {sorted(missing)}")
     p = job_event_path(status_root, ev["cluster"], ev["job_key"], ev["event"], int(ev["restart_count"]))

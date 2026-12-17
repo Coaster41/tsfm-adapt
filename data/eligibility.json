@@ -1,0 +1,13 @@
+{
+ "n_development": 25,
+ "n_unseen_eligible": 19,
+ "n_enters_4096 (b_eff_4096 >= 2048)": 25,
+ "n_full_b_eff_64": 25,
+ "n_runs_budget_64": 25,
+ "n_full_b_eff_512": 25,
+ "n_runs_budget_512": 25,
+ "n_full_b_eff_4096": 25,
+ "n_runs_budget_4096": 25,
+ "n_full_b_eff_32768": 25,
+ "n_runs_budget_32768": 25
+}

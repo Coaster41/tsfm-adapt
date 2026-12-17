@@ -291,6 +291,12 @@ class FrozenDataset:
         The sampler draws positions in this sorted array; logs record the pool ids (outputs §4.5)."""
         return np.sort(self.draw(seed)[: self.b_eff(budget)])
 
+    def zs_l1_ids(self) -> np.ndarray:
+        """Rows of the L1 zero-shot forecasts (group 'draws', CONTRACTS §4): the union of the seeds
+        0-2 training ids at the dataset's largest run budget, sorted ascending by pool id (M10)."""
+        b = max(self.budgets)
+        return np.unique(np.concatenate([self.train_ids(s, b) for s in (0, 1, 2)]))
+
     # ---- validation / test
     @cached_property
     def splits(self):

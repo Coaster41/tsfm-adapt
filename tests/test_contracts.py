@@ -13,7 +13,7 @@ import pandas as pd
 import pytest
 
 from tsfm_adapt import settings as st
-from tsfm_adapt.contracts import SCHEMA_VERSION, outputs as out, runspec as rs, seeding as sk, status as ss, tables as tb
+from tsfm_adapt.contracts import SCHEMA_VERSION, outputs as out, runspec as rs, seeding as sk, sidecar as sc, status as ss, tables as tb
 from tsfm_adapt.contracts.hashing import canonical_json, config_hash
 
 
@@ -223,7 +223,7 @@ def test_datasets_csv_schema(tmp_path):
 # ---------------------------------------------------------------- §4 run outputs
 def _record(spec, **kw):
     r = {k: None for k in out.RECORD_REQUIRED} | {
-        "schema_version": SCHEMA_VERSION, "run_id": spec.run_id, "cell_id": spec.cell_id, "spec": spec.to_dict(),
+        "run_id": spec.run_id, "cell_id": spec.cell_id, "spec": spec.to_dict(),
         "config_hash": "c" * 64, "code_hash": "g" * 40, "image_hash": "i", "status": "ok", "cluster": "markov2",
         "host": "h", "slurm_job_id": "1", "array_task_id": "0", "attempt": 1, "val_history": [[0, 1.0], [25, 0.9]]}
     return r | kw
@@ -235,21 +235,22 @@ def _write_run(results, spec, fc, job="1"):
     tmp.mkdir(parents=True)
     out.write_forecast(tmp / "forecasts" / out.forecast_name("test", "ft_effect"), fc, 9, 4)
     out.write_sampled_idx(tmp / "sampled_idx.npy", np.zeros((10, 32)))
-    rec = _record(spec)
-    out.write_json(tmp / "record.json", rec)
+    rec = out.write_record(tmp / "record.json", _record(spec))
     out.make_done(tmp, spec, rec)
     return tmp, final
 
 
 def test_publish_done_cycle(tmp_path):
     spec = rs.CellSpec("toto2-4m", "toy", "lora", 64).sweep_runs()[0]
-    fc = np.ones((3, 9, 4), np.float16)
+    fc = np.ones((3, 9, 4), np.float32)
     tmp, final = _write_run(tmp_path, spec, fc)
     assert not out.is_finished(final, "c" * 64, "g" * 40)
     assert out.publish(tmp, final) == "published"
     assert out.is_finished(final, "c" * 64, "g" * 40, verify_outputs=True)
     assert not out.is_finished(final, "c" * 64, "other")  # new code -> rerun
-    assert out.load_forecast(final / "forecasts" / "test__ft_effect.npy").dtype == np.float16
+    assert json.loads((final / "record.json").read_text())["schema_version"] == SCHEMA_VERSION
+    assert set(out.read_done(final)["outputs"]) >= {"forecasts/test__ft_effect.npy", "forecasts/test__ft_effect.scale.npy"}
+    np.testing.assert_array_equal(out.load_forecast(final / "forecasts" / "test__ft_effect.npy"), fc)
     tmp2, _ = _write_run(tmp_path, spec, fc, job="2")
     assert out.publish(tmp2, final) == "duplicate_identical" and not tmp2.exists()
     tmp3, _ = _write_run(tmp_path, spec, fc * 2, job="3")
@@ -259,10 +260,12 @@ def test_publish_done_cycle(tmp_path):
 
 def test_output_guards(tmp_path):
     spec = rs.zs_run("m", "d")
-    with pytest.raises(TypeError):
-        out.write_forecast(tmp_path / "f.npy", np.ones((1, 9, 4), np.float32), 9, 4)
+    with pytest.raises(TypeError):  # pre-cast float16 may already have overflowed
+        out.write_forecast(tmp_path / "f.npy", np.ones((1, 9, 4), np.float16), 9, 4)
     with pytest.raises(ValueError):
-        out.write_forecast(tmp_path / "f.npy", np.ones((1, 9, 5), np.float16), 9, 4)
+        out.write_forecast(tmp_path / "f.npy", np.ones((1, 9, 5), np.float32), 9, 4)
+    with pytest.raises(ValueError):
+        out.forecast_name("test", "deployed")  # M10: no separate deployed file
     with pytest.raises(ValueError):
         out.check_record(_record(spec, extra={"test_mase": 1.0}))
     with pytest.raises(ValueError):
@@ -275,12 +278,13 @@ def test_output_guards(tmp_path):
 
 # ---------------------------------------------------------------- §5 status
 def test_heartbeat_events_attempts(tmp_path):
-    hb = {k: 0 for k in ss.HEARTBEAT_FIELDS} | {"cluster": "denali", "job_key": "77_3", "utc": ss.utcnow(), "seq": 1}
+    hb = {k: 0 for k in ss.HEARTBEAT_FIELDS - {"schema_version"}} | {"cluster": "denali", "job_key": "77_3", "utc": ss.utcnow(), "seq": 1}
     ss.write_heartbeat(tmp_path, hb)
     got = ss.read_json_tolerant(ss.heartbeat_path(tmp_path, "denali", "77_3"))
     assert got["seq"] == 1 and got["schema_version"] == SCHEMA_VERSION
-    ev = {k: 0 for k in ss.JOB_EVENT_FIELDS} | {"event": "start", "cluster": "denali", "job_key": "77_3", "restart_count": 0}
-    ss.write_job_event(tmp_path, ev)
+    ev = {k: 0 for k in ss.JOB_EVENT_FIELDS - {"schema_version"}} | {"event": "start", "cluster": "denali", "job_key": "77_3", "restart_count": 0}
+    p = ss.write_job_event(tmp_path, ev)
+    assert json.loads(p.read_text())["schema_version"] == SCHEMA_VERSION  # writers set it (M10)
     with pytest.raises(FileExistsError):
         ss.write_job_event(tmp_path, ev)
     with pytest.raises(ValueError):
@@ -303,3 +307,102 @@ def test_whitelist_has_no_test_fields():
     assert not any(out.FORBIDDEN_KEY.search(k) for k in ss.STATUS_WHITELIST)
     rec = {"status": "ok", "ft_effect_val_loss": 0.4, "test_mase": 1.0}
     assert ss.whitelisted(rec) == {"status": "ok", "ft_effect_val_loss": 0.4}
+
+
+# ---------------------------------------------------------------- M10
+def test_forecast_window_scale(tmp_path):
+    rng = np.random.default_rng(0)
+    q = rng.normal(size=(5, 9, 4)) * np.array([1e-3, 1.0, 7e4, 3e6, 1.0])[:, None, None]  # m4-like magnitudes
+    q[4] = 0.0  # all-zero window -> s_w = 1
+    q[1, 0, 0] = np.nan  # a non-finite value does not set the scale
+    q = q.astype(np.float32)
+    hs = out.write_forecast(tmp_path / "test__zs.npy", q, 9, 4)
+    assert set(hs) == {str(tmp_path / "test__zs.npy"), str(tmp_path / "test__zs.scale.npy")}
+    z, s = out.load_forecast_scaled(tmp_path / "test__zs.npy")
+    assert z.dtype == np.float16 and s.dtype == np.float32 and s.shape == (5,)
+    assert np.isfinite(np.asarray(z)[~np.isnan(q)]).all() and np.nanmax(np.abs(np.asarray(z), dtype=np.float32)) <= 1
+    a = np.abs(np.where(np.isfinite(q), q, 0)).reshape(5, -1).max(1)
+    np.testing.assert_allclose(s, np.where(a > 0, a, 1))
+    back = out.load_forecast(tmp_path / "test__zs.npy")
+    ok = ~np.isnan(q)
+    assert (np.abs(back - q)[ok] <= 5e-4 * np.repeat(s, 36).reshape(q.shape)[ok]).all()  # float16 rel. step
+
+
+def test_run_dir_guards(tmp_path):
+    spec = rs.CellSpec("toto2-4m", "toy", "full", 4096).sweep_runs()[0]
+    final = out.run_dir(tmp_path, spec)
+    tmp = out.temp_dir(final, "markov2", "1", 1)
+    tmp.mkdir(parents=True)
+    (tmp / "delta_w.safetensors").write_bytes(b"x")
+    with pytest.raises(ValueError):  # ΔW never inside a run dir (M10)
+        out.make_done(tmp, spec, out.write_record(tmp / "record.json", _record(spec)))
+    (tmp / "delta_w.safetensors").unlink()
+    out.write_forecast(tmp / "forecasts" / "test__ft_effect.npy", np.ones((1, 9, 4), np.float32), 9, 4)
+    with pytest.raises(ValueError):  # diverged runs write no forecasts
+        out.make_done(tmp, spec, out.write_record(tmp / "record.json", _record(spec, status="diverged")))
+
+
+def _safetensors(path, dtype="F32"):
+    hdr = json.dumps({"w": {"dtype": dtype, "shape": [2], "data_offsets": [0, 8]}}).encode()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(len(hdr).to_bytes(8, "little") + hdr + b"\0" * 8)
+
+
+def test_sidecar_areas(tmp_path):
+    local, res = tmp_path / "local", tmp_path / "res"
+    cell = rs.CellSpec("chronos2-28m", "toy", "full", 4096)
+    sweep = cell.sweep_runs()
+    sel = sweep[1].lr_mult
+    assert sc.wants("deltaw", sweep[0], "development") and not sc.wants("deltaw", sweep[0], "holdout")
+    assert not sc.wants("deltaw", rs.CellSpec("chronos2-28m", "toy", "head", 4096).sweep_runs()[0], "development")
+    assert not sc.wants("deltaw", rs.CellSpec("chronos2-28m", "toy", "full", 512).sweep_runs()[0], "development")
+    assert not sc.wants("deltaw", rs.CellSpec("toto2-4m", "toy", "full", 4096).sweep_runs()[0], "development")
+    assert sc.wants("adapters", rs.CellSpec("toto2-4m", "toy", "lora", 64).sweep_runs()[0], "holdout")
+    for r in sweep:
+        _safetensors(sc.staged_file(local, "deltaw", r))
+    done = lambda r: {"run_id": r.run_id, "status": "ok", "config_hash": "c", "code_hash": "g", "outputs": {"a": "1"}}
+    with pytest.raises(ValueError):  # unselected LR is never published
+        sc.publish_sidecar(local, res, "deltaw", sweep[0], "development", sel, done(sweep[0]), "markov2", "1", 1)
+    for r in sweep:
+        if r.lr_mult != sel:
+            sc.discard_staged(local, r)
+    r0 = sweep[1]
+    assert sc.publish_sidecar(local, res, "deltaw", r0, "development", sel, done(r0), "markov2", "1", 1) == "published"
+    assert not sc.stage_dir(local, "deltaw", r0).exists()
+    assert sc.is_published(res, "deltaw", r0, "c", "g") and not out.run_dir(res, r0).exists()
+    assert [m["run_id"] for m in sc.index(res, "deltaw")] == [r0.run_id]
+    assert not list((local / "sidecar").rglob("*.safetensors"))  # unselected discarded
+    s1 = cell.seed_runs(sel)[0]
+    _safetensors(sc.staged_file(local, "deltaw", s1), dtype="BF16")
+    with pytest.raises(ValueError):  # ΔW is fp32
+        sc.publish_sidecar(local, res, "deltaw", s1, "development", sel, done(s1), "markov2", "1", 1)
+    _safetensors(sc.staged_file(local, "deltaw", r0))
+    assert sc.publish_sidecar(local, res, "deltaw", r0, "development", sel, done(r0), "denali", "2", 1) == "duplicate_identical"
+
+
+def test_fp32_supersession(tmp_path):
+    assert sc.mark_fp32(tmp_path, "kairos-23m", "toy", "full", "trig", [64, 4096])
+    assert not sc.mark_fp32(tmp_path, "kairos-23m", "toy", "full", "trig2", [64])  # O_EXCL, first wins
+    tri = sc.fp32_triples(tmp_path)
+    bf = rs.CellSpec("kairos-23m", "toy", "full", 512)
+    assert all(sc.is_superseded(r, tri) for r in bf.sweep_runs())
+    assert not any(sc.is_superseded(r, tri) for r in bf.as_fp32().sweep_runs())
+    assert not sc.is_superseded(rs.CellSpec("kairos-23m", "toy", "lora", 512).sweep_runs()[0], tri)
+    assert not sc.is_superseded(rs.zs_run("kairos-23m", "toy"), tri)
+    assert sc.analysis_precision("kairos-23m", "toy", "full", tri) == "fp32"
+    assert sc.analysis_precision("kairos-23m", "toy", "lora", tri) == "bf16"
+
+
+def test_zs_l1_rows(tmp_path):
+    fd = _toy_frozen(tmp_path)
+    ids = fd.zs_l1_ids()
+    b = max(fd.budgets)
+    want = np.unique(np.concatenate([fd.draw(s)[: fd.b_eff(b)] for s in (0, 1, 2)]))
+    assert (np.diff(ids) > 0).all() and np.array_equal(ids, want)
+
+
+def test_hf_hub_cache_setting(monkeypatch):
+    monkeypatch.delenv("HF_HUB_CACHE", raising=False)
+    monkeypatch.setenv("HF_HOME", "/x/hf")
+    for c in ("markov2", "denali"):
+        assert str(st.load_settings(c).hf_hub_cache) == "/x/hf"
