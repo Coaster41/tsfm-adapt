@@ -1,6 +1,6 @@
 # Denali job monitoring through ICS Grafana: findings and design proposal
 
-Explored 2026-12-17 from markov-2, read-only. Each request was a single `curl` with 2–3 s sleeps between requests; about 40 requests in total. Nothing has been built yet: the design in section 3 is waiting for Coen's OK.
+Explored 2026-12-17 from markov-2, read-only. Each request was a single `curl` with 2–3 s sleeps between requests; about 40 requests in total. Section 3 describes what was then built.
 
 ## 1. Findings
 
@@ -33,7 +33,7 @@ Explored 2026-12-17 from markov-2, read-only. Each request was a single `curl` w
   | 1 | `slurm_scheduler` | sdiag / backfill / scheduler stats |
   | **0** | `slurm_metrics` | down on :7002 |
 
-  `slurm_account_fairshare` comes from a different target, `slurm-denali.ics.uci.edu:8080` (`job="slurm_metrics"`). It is sampled about every 2 min, and `denali_datalab.a` = **0** for all 13 days.
+  `slurm_account_fairshare` comes from a different target, `slurm-denali.ics.uci.edu:8080` (`job="slurm_metrics"`). It was sampled about every 2 min, with `denali_datalab.a` = **0** throughout, but it **stopped at 2026-12-11 00:58 UTC** (section 3d).
 - **No series carries a job ID, job name, exit code or per-job node.** The ICS dashboards that would show this query metrics this Prometheus doesn't have, so they render empty:
   - "Slurm Cgroups" uses `cgroups_slurm_*{job_id=...}`.
   - "Slurm DashboardV2" uses `slurm_proc_cpu_usage{jobid}`.
@@ -64,7 +64,8 @@ up{instance="slurm-denali.ics.uci.edu:7002"}
 # history checks used above
 topk(3, changes(slurm_user_jobs_failed{instance="slurm-denali.ics.uci.edu:7002"}[3d]))
 count(max_over_time(slurm_user_jobs_failed{instance="slurm-denali.ics.uci.edu:7002"}[10d]) > 0)
-min_over_time(timestamp(slurm_account_fairshare{account="denali_datalab.a"})[13d:1h])
+min_over_time(timestamp(slurm_account_fairshare{account="denali_datalab.a"})[13d:1h])   # first sample
+max_over_time(timestamp(slurm_account_fairshare{account="denali_datalab.a"})[13d:5m])   # last sample (not timestamp(last_over_time(...)))
 ```
 Snapshot at 19:57 UTC: Denali has 128 GPUs (16 nodes × 8) with 49 allocated. Outside denali-[11-16] there are 80 GPUs, 59 of them idle. spot.p has 96 pending jobs.
 
@@ -73,7 +74,7 @@ Snapshot at 19:57 UTC: Denali has 128 GPUs (16 nodes × 8) with 49 allocated. Ou
 - When the queue empties of my jobs, which shows as the series disappearing.
 - Per node: allocated GPUs, CPUs and memory, and free memory (Slurm's view, not the hardware's).
 - Per partition: pending and running counts and idle resources. Overall: nodes down/drain/fail and scheduler/backfill stats.
-- Fairshare for `denali_datalab.a` (0 so far; probably meaningful only once usage is charged).
+- Fairshare for `denali_datalab.a`, but only when its target is up. It stopped on 2026-12-11; before that it was 0.
 
 ### What we cannot learn
 - Which job ID or array task changed state. Its name, exit code, reason or node.
@@ -99,54 +100,51 @@ It raises alerts for stale heartbeats, jobs that ended unfinished (with a ready 
 
 Today these surface only as "stale heartbeat" (about 30 min late) or "no start event after N h". Grafana closes most of these gaps, and the NAS adds the job identity Grafana lacks.
 
-## 3. Proposed design (not built)
+## 3. What was built (2026-12-17, approved by Coen)
+Decisions: notifications go through Claude Code only (no third-party push). The sbatch marker ships with the next Denali release.
 
-### 3a. A Grafana check inside the existing monitor
-- New module `tsfm_adapt/monitor/grafana.py`, with `check_denali(state)` called from `Monitor.poll()` when `cluster=denali` submissions exist (so it costs nothing until then).
-  - Each poll sends **one** `query_range` for the per-user state selector above, from `last_end` to now, at step 60. It also sends 3 instant queries: `up`, idle GPUs and spot.p pending. That's about 4 requests per poll, about 400 a day at a 15-min poll.
-- **State** goes in `status/monitor/state.json` under `"grafana"`: `last_end` (the timestamp of the last sample seen), the last value of each gauge, and `last_present` (whether the series existed).
-- **Event detection** runs on the 1-min samples since `last_end`:
-  - A **new terminal job** is a positive step in `failed|timeout|outofmemory|node_failed|cancelled|preempted`. The increment is the count. This undercounts only if one job enters and another leaves the same state within the same minute.
-  - `completed` steps are counted for progress only and don't raise alerts.
-  - **Queue empty** means the series were present before and absent now. Prometheus only says absent if there have been no samples for 5 min. The check confirms with `absent_over_time(slurm_user_jobs_running{...}[10m])`.
-  - **Exporter down**: `up == 0` or no samples for 10 min sends one `info` alert, and the check holds `last_end` so nothing is missed when the exporter comes back (as long as that's within ~13 days).
-- **Attribution against the NAS**: for each terminal blip at time *t*, the check matches Denali job keys that have a `start` but no `end` event and whose heartbeat stopped advancing near *t* (±3 min). Then:
-  - Exactly one candidate: the alert names the job key and submission, attaches the last 20 lines of `jobs/<sub>/logs/<key>.out`, and carries the existing resubmit line.
-  - Several candidates (a whole array died): one alert lists them all.
-  - No candidate: the job failed before its first NAS write. The alert says so, lists the tasks with no start event, and attaches the log tails of the newest `.out` files.
+### 3a. Grafana check in the monitor: `src/tsfm_adapt/monitor/grafana.py`
+- `python -m tsfm_adapt.monitor poll` calls `grafana.check()` whenever a Denali submission has a non-empty `jobids.txt`, or my series were present at the last poll. Otherwise it sends no requests.
+  - `--grafana off` skips the check.
+  - `--grafana on` forces it.
+  - `report` never queries Grafana.
+- **Requests:** one `query_range` per poll, from `last_end + 60 s` to now at step 60. The selector covers my `slurm_user_jobs_*` series plus the exporter's `up{job="slurm_jua"}`. That's about 100 requests a day at `/loop 15m`, at least 1 s apart.
+- **State** lives under `"grafana"` in `status/monitor/state.json`: `last_end`, the last value of each gauge, `last_seen` (the last minute my series existed) and `present`.
+- **Detection** (`detect()`, a pure function):
+  - A positive step in `failed | timeout | outofmemory | node_failed | cancelled | preempted` means that many jobs entered the state.
+  - Series missing at a minute when `up == 1` means 0 jobs. If they stay missing for 10 min or more, the queue is empty.
+  - The window only advances to the last `up == 1` minute, so an exporter outage is caught up afterwards.
+  - The window covers at most 24 h; a longer gap gives a `warn`.
+- **Attribution** to NAS job keys, for a blip at *t*. A key is a candidate when:
+  - it has a `start` event but no `end`, and its last heartbeat (or its start time) is before *t* + 3 min; or
+  - its `end` is not `completed` and falls within [*t* − 10 min, *t* + 3 min]; or
+  - it has an `sbatch-start` marker but no runner `start` event.
+
+  When exactly one key matches, the alert includes its log tail. The fix line is a `sacct -j <ids> …` you can paste on denali-submit. With no match, the alert says the job died before its first NAS write, attaches the tails of the logs written near *t*, and gives an `squeue`/`sacct` fix line.
 - **Severity**:
-  - `outofmemory`, `failed`, `node_failed` and `timeout` raise an `alert`.
-  - `preempted`/`cancelled` raise `info`, because spot.p preemption is expected and handled by `--requeue`. If the same key is preempted 3 or more times, the check raises a `warn`.
-  - "All my Denali jobs have finished" is an `info` (a finish notification). It's suppressed while `jobids.txt` shows tasks that haven't started yet.
+  - `outofmemory`, `failed`, `node_failed` and `timeout` are `alert`.
+  - `preempted` and `cancelled` are `info`.
+  - A job key requeued 3 or more times (from NAS `start` restart counts) is a `warn`.
+  - Queue empty is `info` ("all finished") when every task is DONE. If tasks are unfinished it's an `alert`, with the resubmit line from `submit.sbatch_line`.
+- **Tests:** `tests/test_monitor_grafana.py`, 11 offline tests. A fake Prometheus replays the measured exporter behaviour.
+- **Live check, 2026-12-17:** with my username, one request and no alerts. With a busy user it read the current running/pending state correctly.
 
-### 3b. Minimal sbatch template change
-This closes the OOM, timeout and pre-start gaps that Grafana can only count. It goes in `denali_gates.sbatch` and `grid_denali.sbatch` (the bridge also uses `grid_denali.sbatch`), about 6 lines at the very top, before any staging:
-```bash
-K=${SLURM_ARRAY_JOB_ID:-$SLURM_JOB_ID}_${SLURM_ARRAY_TASK_ID:-0}; D=$NAS_ROOT/status/jobs/denali/$K; R=${SLURM_RESTART_COUNT:-0}
-mkdir -p "$D" && printf '{"event":"sbatch_start","utc":"%s","host":"%s","restart_count":%s}\n' "$(date -u +%FT%TZ)" "$(hostname -s)" "$R" > "$D/sbatch-start-r$R.json"
-trap 'rc=$?; printf "{\"event\":\"sbatch_exit\",\"utc\":\"%s\",\"rc\":%s,\"restart_count\":%s}\n" "$(date -u +%FT%TZ)" $rc $R > "$D/sbatch-exit-r$R.json"' EXIT
-```
-- The outer batch shell survives when a child is cgroup-OOM-killed, so its EXIT trap records `rc=137`.
-- At timeout, the existing `--signal=B:USR1@300` path already writes `end`.
-- A missing `sbatch-start` together with a Grafana `failed` blip means the job died before bash ran, or the NAS wasn't mounted on that node.
-- The monitor reads these two files next to the existing events. Old submissions without them keep working.
-- This is a release change, so it can be part of the eval-batch release that STEP 2 needs anyway.
+### 3b. sbatch start marker: `scripts/slurm/{grid_denali,denali_gates}.sbatch`
+This is smaller than first proposed. Right before `exec bash …` each script writes `$NAS_ROOT/status/sbatch/denali/<array>_<task>/sbatch-start-r<restart>.json`, containing host, UTC time, restart count and submission.
+- **No EXIT trap:** `exec` replaces the batch shell, so a trap would never run. Dropping `exec` would mean writing a signal-forwarding wrapper on the grid's critical path. The exit code is already captured one level down: `grid_job.sh` runs on the compute node and writes `end error "runner exit code <rc>"` when a runner dies (137 for an OOM kill).
+- **Why a separate tree:** markers go in `status/sbatch/`, not `status/jobs/`, because `Monitor.events()` parses every JSON under `status/jobs/` as a full job event.
+- **Status:** committed; it reaches Denali with the next release (the eval-batch release from STEP 2). Release 80425e1 (STEP 1 gates) does not have it, so for the gates the "died before the runner started" case falls back to log tails.
 
-### 3c. Running it on markov-2: Claude Code does the polling and notification
-- **Recommended:** a long-lived Claude Code session on markov-2 (inside tmux, so it survives disconnects) runs `/loop 15m` with `python -m tsfm_adapt.monitor poll`.
-  - `poll` already prints only *new* alerts, each with its fix line, and keeps the de-duplication state on the NAS. The session sends each printed block as a push notification to your phone, and it can investigate before you look (read the log tail, check DONEs, draft the resubmit line).
-  - Nothing runs on Denali, and there is no cron job.
-  - Because detection reads history with `query_range`, a missed or late loop iteration loses nothing: the next poll catches up from `last_end`.
-- **Fallback if the session dies:** `systemctl --user` is available, but `Linger=no`. A user timer would stop at logout unless ICS enables lingering, so tmux is the practical option. The alerts are also always written to `status/monitor/alerts/<date>.jsonl` on the NAS. A fresh session picks up from `state.json` with no gap.
-- **Fully autonomous alternative, not recommended for now:** tmux plus a `while sleep 900` shell loop that posts to a push service such as ntfy. That sends job details to a third-party service, so it needs your OK, and it loses the investigation step.
+### 3c. Running it: Claude Code session on markov-2
+- Open a Claude Code session in tmux on markov-2, in the repo, and run `/loop 15m` with `PYTHONPATH=src python -m tsfm_adapt.monitor poll`. The session pushes each printed alert, after reading the log tail and DONEs.
+- A late or missed loop iteration loses nothing (up to 24 h), because the next poll reads the history since `last_end`.
+- `systemctl --user` exists, but `Linger=no`, so tmux is the way to keep the session alive.
+- Every alert is also written to `status/monitor/alerts/<date>.jsonl`.
 
-### 3d. Optional "should I submit now?"
-`python -m tsfm_adapt.monitor denali-load` would print one line, for example: `idle GPUs we can use: 59/80 (excl. denali-[11-16]); spot.p pending: 96; my running/pending: 0/0; fairshare 0`.
-- Advice: "submit" if idle ≥ 8 and spot.p pending is under about 50. "expect queueing" otherwise.
-- The thresholds are guesses until we watch a few days of data. Idle GPUs don't guarantee spot.p can schedule there, because node-to-partition mapping isn't exported.
-- Optionally, `report` could add a 24-h p10/p50 of idle GPUs, to pick submission times.
-
-### Open for Coen
-1. OK to build 3a + 3d now (no release needed, markov-2 only)?
-2. OK to put the 3b sbatch lines into the next Denali release (the eval-batch one)?
-3. Notifications: is Claude Code push via the `/loop` session enough, or do you also want ntfy (third-party)?
+### 3d. `python -m tsfm_adapt.monitor denali-load`
+This sends 6 requests and prints one line. Live example:
+`Denali: submit now | idle GPUs we may use 68/80 (excl. denali-[11-16]) | spot.p pending 96 | mine running 0 pending 0 GPUs 0 | fairshare ? | idle 24h p10/p50/p90 32/60/67`
+- **Advice:** "submit now" if at least 8 GPUs are idle outside the `TSFM_SLURM_EXCLUDE` nodes.
+- **Why spot.p pending isn't used:** 96 jobs were pending while 68 usable GPUs sat idle, so those jobs wait on their own limits, not on GPUs.
+- **Caveat:** drained nodes count as idle, because node state isn't exported.
+- **Fairshare shows "?":** its target (`slurm-denali.ics.uci.edu:8080`, `job="slurm_metrics"`) stopped reporting at **2026-12-11 00:58 UTC**. The earlier "sampled every ~2 min, last today" reading was wrong; `timestamp(last_over_time(…))` returns the evaluation time, not the sample's. Use `max_over_time(timestamp(slurm_account_fairshare{…})[13d:5m])` instead.

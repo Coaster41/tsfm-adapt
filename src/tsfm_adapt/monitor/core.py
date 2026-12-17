@@ -16,6 +16,7 @@ Alerts (brief "Execution" + E2):
   nas_free        NAS free < max(1.5 x remaining storage estimate, NAS_MIN_FREE); local disks < 5 %
   cap_hit / lr_edge  at budgets >= 4096 per model: cap-hit > 10 % of runs, LR-edge > 50 % of cells (§13.6)
   duplicate       non-identical duplicate completion (.dup-* directory)
+  denali_job / denali_done / preempted / grafana   Denali queue view from ICS Grafana (monitor/grafana.py; poll only)
 Missing files mean "pending or failed", never "dead" (NFS lag); staleness is judged by seq across polls.
 """
 
@@ -84,6 +85,7 @@ class Monitor:
         self.state_path = state_path or (self.status / "monitor" / "state.json")
         self.now = now or _now()
         self.spend_clusters = spend_clusters  # billed clusters (Denali spot.p bills GPUs only); tests may add markov2
+        self.prom = None  # monitor.grafana.Prom: set by `poll` to add the Denali queue view (network; off in tests)
         self.state = st.read_json_tolerant(self.state_path) or {}
         for k in ("hb", "sent", "records", "retry"):
             self.state.setdefault(k, {})
@@ -142,6 +144,9 @@ class Monitor:
         alerts += self.check_disk()
         alerts += self.check_selection(evs)
         alerts += self.check_duplicates()
+        if self.prom is not None:
+            from tsfm_adapt.monitor import grafana
+            alerts += grafana.check(self, self.prom)
         return alerts
 
     def check_jobs(self, subs, evs) -> list[Alert]:

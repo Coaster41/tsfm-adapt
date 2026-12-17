@@ -2,6 +2,10 @@
 
     PYTHONPATH=src python -m tsfm_adapt.monitor poll     # new alerts, one block each (push these), state saved
     PYTHONPATH=src python -m tsfm_adapt.monitor report   # daily status-only report -> status/reports/<date>.md
+    PYTHONPATH=src python -m tsfm_adapt.monitor denali-load   # one line: should I submit to Denali now?
+
+``poll`` also reads my Denali queue from ICS Grafana (monitor/grafana.py) while a Denali submission exists;
+``--grafana off`` skips it, ``--grafana on`` queries even without one.
 
 Run ``poll`` every 10-15 min from the lead session (e.g. ``/loop 15m``) and send each printed alert as a
 push notification (it carries the copy-paste fix). Run ``report`` once a day and push its first lines.
@@ -23,13 +27,18 @@ from tsfm_adapt.monitor.core import BUDGET_USD, Monitor
 def main(argv=None) -> int:
     from tsfm_adapt.settings import get_settings, load_settings
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=("poll", "report"))
+    ap.add_argument("cmd", choices=("poll", "report", "denali-load"))
+    ap.add_argument("--grafana", choices=("auto", "on", "off"), default="auto")
     ap.add_argument("--usd-per-gpu-h", type=float, default=None)
     ap.add_argument("--budget-usd", type=float, default=BUDGET_USD)
     ap.add_argument("--storage-remaining-tb", type=float, default=0.8)
     ap.add_argument("--state", default=None, help="state file (default status/monitor/state.json)")
     ap.add_argument("--spend-clusters", default="denali", help="billed clusters (tests: denali,markov2)")
     a = ap.parse_args(argv)
+    if a.cmd == "denali-load":
+        from tsfm_adapt.monitor import grafana
+        print(grafana.load_line(grafana.denali_load(grafana.Prom())))
+        return 0
     s = get_settings()
     rate = os.environ.get("TSFM_DENALI_USD_PER_GPU_H") or load_settings("denali").get("TSFM_USD_PER_GPU_H")
     usd = a.usd_per_gpu_h or (float(rate) if rate else None)
@@ -40,6 +49,11 @@ def main(argv=None) -> int:
     if mon.usd is None:
         rates = [sub.get("usd_per_gpu_h") for sub, _ in mon.submissions().values() if sub["cluster"] == "denali"]
         mon.usd = next((r for r in rates if r), None)
+    if a.cmd == "poll" and a.grafana != "off":
+        from tsfm_adapt.monitor import grafana
+        mon.prom = grafana.Prom()
+        if a.grafana == "on":
+            mon.prom.force = True
     alerts = mon.poll()
     if a.cmd == "poll":
         fresh = mon.new_alerts(alerts)
