@@ -64,6 +64,7 @@ class ExecContext:
     image_hash: str = ""
     packed: bool = False
     local_root: Path | None = None         # node-local staging for ΔW/adapters (M10); None = LOCAL_SCRATCH
+    accept_tables_schema1: bool = False    # TEMPORARY (lead bug): frozen tables built under schema 1; see open_dataset
     schedule_override: dict | None = None  # tests / smoke only (enters the config hash)
     heartbeat: Heartbeat = field(default_factory=Heartbeat.null)
     claim_attempts: bool = True            # status/attempts/<run_id>/attempt-k (needs status_root)
@@ -104,11 +105,29 @@ def current_code_hash() -> str:
 _DATASET_CACHE: dict = {}
 
 
+def _verify_tables_schema1(fd: FrozenDataset) -> None:
+    """Every table file's sha256 as ``FrozenDataset.verify``, accepting manifest schema_version 1 or the
+    current one. M10 bumped SCHEMA_VERSION for the forecast format only; the tables on the NAS (built
+    12-16 under schema 1) are unchanged, but ``tables.verify_manifest`` now rejects them. Opt-in, until
+    the lead fixes the contract (TRAIN_REPORT)."""
+    for d in (fd.processed, fd.frozen):
+        m = json.loads((d / "MANIFEST.json").read_text())
+        if m["schema_version"] not in (1, SCHEMA_VERSION):
+            raise ValueError(f"{d}: schema_version {m['schema_version']}")
+        for rel, h in m["files"].items():
+            if sha256_file(d / rel) != h:
+                raise ValueError(f"{d}/{rel}: sha256 mismatch")
+
+
 def open_dataset(ctx: ExecContext, dataset: str) -> FrozenDataset:
     k = (dataset, str(ctx.nas_root), str(ctx.datasets_csv))
     if k not in _DATASET_CACHE:
-        _DATASET_CACHE[k] = FrozenDataset.open(dataset, nas_root=ctx.nas_root, datasets_csv=ctx.datasets_csv,
-                                               verify=True)
+        fd = FrozenDataset.open(dataset, nas_root=ctx.nas_root, datasets_csv=ctx.datasets_csv, verify=False)
+        if ctx.accept_tables_schema1:
+            _verify_tables_schema1(fd)
+        else:
+            fd.verify()
+        _DATASET_CACHE[k] = fd
     return _DATASET_CACHE[k]
 
 

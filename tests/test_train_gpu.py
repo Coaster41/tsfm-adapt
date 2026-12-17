@@ -42,7 +42,8 @@ def test_gpu_cell(method, tmp_path):
     hb = Heartbeat(root / "status", "markov2", runs_total=12)
     ctx = ExecContext(results_root=root / "results", device="cuda", nas_root=nas, datasets_csv=csv,
                       status_root=root / "status", cluster="markov2", local_root=root / "local", heartbeat=hb,
-                      schedule_override={"step_cap": 40, "eval_every": 20, "patience": 2} if short else None)
+                      schedule_override={"step_cap": 40, "eval_every": 20, "patience": 2} if short else None,
+                      accept_tables_schema1=bool(REAL))  # NAS tables are schema 1 (lead bug, TRAIN_REPORT)
     cell = rs.CellSpec(MODEL, REAL or "m4h_fx", method, BUDGET)
     res = execute_cell(cell, ctx)
     rep = res.to_dict()
