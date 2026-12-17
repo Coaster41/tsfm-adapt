@@ -102,7 +102,8 @@ def pack(cells: list[CellSpec], datasets: dict[str, cm.DatasetInfo], cluster: st
 
 def write_submission(jobs_root: Path, name: str, *, cluster: str, tasks: list[Task], release: str, image: str,
                      image_sha256: str, time_limit_s: int, throttle: int, usd_per_gpu_h: float | None,
-                     note: str = "", pack: int = 1, pack_slowdown: float = 1.0, low_throttle: int = 0) -> Path:
+                     note: str = "", pack: int = 1, pack_slowdown: float = 1.0, low_throttle: int = 0,
+                     executor_module: str = "") -> Path:
     """pack > 1: array element e runs tasks e*pack .. e*pack+pack-1 as separate runner processes on one GPU
     (markov-2 GPU packing); GPU-hours are then task seconds x slowdown / pack."""
     d = Path(jobs_root) / name
@@ -126,6 +127,8 @@ def write_submission(jobs_root: Path, name: str, *, cluster: str, tasks: list[Ta
         "pack": int(pack), "pack_slowdown": float(pack_slowdown), "n_elements": -(-len(tasks) // int(pack)),
         "low_throttle": int(low_throttle),  # markov2: low.p elements at once besides datalab.p (0 = none)
     }
+    if executor_module:  # e.g. tsfm_adapt.runner.bridge: exported by every submit/resubmit/followup line
+        sub["executor_module"] = executor_module
     _atomic_json(d / "tasks.json", [t.to_dict() for t in tasks])
     _atomic_json(d / "submission.json", sub)  # last: its presence means the submission is complete
     return d

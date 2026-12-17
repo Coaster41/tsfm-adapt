@@ -78,6 +78,43 @@ METHOD_IX = {"head": 0, "lora": 1, "full": 2}
 BUDGET_IX = {64: 0, 512: 1, 4096: 2, 32768: 3}
 
 CLUSTER_SPEED = {"markov2": 1.0, "denali": 1.0}  # A5000 = 1; Denali placeholder until C5 (Pro 6000 timing)
+# Measured per-cluster tables (Denali gates, STEP 2 = runner/denali_report.py) replace the A5000 numbers and
+# CLUSTER_SPEED for the models they cover:
+#   tables/step_<cluster>.json        {model: {"<method>|<C>|<precision>": s_per_step_p90}} (100 real steps,
+#                                      p90 of per-step times x STEP_P90_MARGIN applied by the writer)
+#   tables/inference_<cluster>.jsonl  same rows as inference_a5000.jsonl (model, C, H, s_per_window)
+# $TSFM_COST_TABLES overrides the directory (tests, provisional reports).
+
+
+def _tables_dir() -> Path:
+    import os
+    return Path(os.environ.get("TSFM_COST_TABLES") or TABLES)
+
+
+@lru_cache(maxsize=8)
+def _step_table(cluster: str, d: str) -> dict:
+    p = Path(d) / f"step_{cluster}.json"
+    return json.loads(p.read_text()) if p.exists() else {}
+
+
+def measured_step_s(model: str, method: str, C: int, precision: str, cluster: str) -> float | None:
+    t = _step_table(cluster, str(_tables_dir())).get(model) or {}
+    c = 2048 if C > 512 else 512
+    v = t.get(f"{method}|{c}|{precision}")
+    if v is None and precision == "fp32" and model != "flowstate-r1.1":
+        b = t.get(f"{method}|{c}|bf16")
+        v = None if b is None else b * FP32_FACTOR
+    return v
+
+
+def cluster_inference_table(cluster: str) -> dict | None:
+    p = _tables_dir() / f"inference_{cluster}.jsonl"
+    return inference_table(str(p)) if p.exists() else None
+
+
+def speed(cluster: str, model: str) -> float:
+    """Divisor for A5000 seconds: 1 when the cluster's measured tables cover the model."""
+    return 1.0 if _step_table(cluster, str(_tables_dir())).get(model) else CLUSTER_SPEED[cluster]
 RUN_OVERHEAD_S = 45.0     # model load, dataset slice, writes (per run)
 TASK_OVERHEAD_S = 300.0   # node staging (image + models + data) and start-up, per array task
 DEFAULT_S_PER_WINDOW = 0.004
@@ -140,7 +177,12 @@ def s_per_window(model: str, C: int, H: int, table: dict | None = None) -> float
     return max(lo + (hi - lo) * (H - 12) / 48, min(lo, hi))
 
 
-def step_s(model: str, method: str, C: int, precision: str = "bf16") -> float:
+def step_s(model: str, method: str, C: int, precision: str = "bf16", cluster: str | None = None) -> float:
+    """A5000 p90 s/step, or the cluster's measured value (already in that cluster's seconds) if present."""
+    if cluster is not None:
+        m = measured_step_s(model, method, C, precision, cluster)
+        if m is not None:
+            return m
     s = STEP_S_P90[model][METHOD_IX[method]]
     if C > 512:
         s *= min(max(CTX2048_FACTOR.get(model, DEFAULT_CTX_FACTOR), 1.0), CTX_FACTOR_CAP.get(model, 1e9))
@@ -151,8 +193,16 @@ def step_s(model: str, method: str, C: int, precision: str = "bf16") -> float:
 
 def zs_seconds(model: str, ds: DatasetInfo, cluster: str = "markov2") -> float:
     """ZS once per (model, dataset): step-0 validation + test-sample forecasts + L1 forecasts on the draws union."""
-    w = s_per_window(model, ds.C, ds.H)
-    return (ds.n_valsub + ds.n_test + ds.n_l1 * L1_LEVELS_FACTOR) * w / CLUSTER_SPEED[cluster] + 2 * RUN_OVERHEAD_S
+    w = _window_s(model, ds, cluster)
+    return (ds.n_valsub + ds.n_test + ds.n_l1 * L1_LEVELS_FACTOR) * w + 2 * RUN_OVERHEAD_S
+
+
+def _window_s(model: str, ds: DatasetInfo, cluster: str) -> float:
+    """s/window in the cluster's seconds (measured table if it has the model, else A5000 / CLUSTER_SPEED)."""
+    t = cluster_inference_table(cluster)
+    if t and any(k[0] == model for k in t):
+        return s_per_window(model, ds.C, ds.H, t)
+    return s_per_window(model, ds.C, ds.H) / CLUSTER_SPEED[cluster]
 
 
 def run_seconds(model: str, method: str, budget: int, ds: DatasetInfo, *, worst: bool, precision: str = "bf16",
@@ -161,10 +211,13 @@ def run_seconds(model: str, method: str, budget: int, ds: DatasetInfo, *, worst:
     if steps is None:
         steps = row["step_cap"] if worst else EXPECTED_STEPS[model][BUDGET_IX[budget]][METHOD_IX[method]]
     evals = 1 + math.ceil(steps / row["eval_every"]) + len([e for e in row["early_evals"] if e <= steps])
-    w = s_per_window(model, ds.C, ds.H)
+    w = _window_s(model, ds, cluster)
     n_fc = 2 if worst else 1.3  # ft_effect (+ deployed when it differs)
-    t = steps * step_s(model, method, ds.C, precision) + evals * ds.n_valsub * w + n_fc * ds.n_test * w
-    return t / CLUSTER_SPEED[cluster] + RUN_OVERHEAD_S
+    st = step_s(model, method, ds.C, precision, cluster)
+    if measured_step_s(model, method, ds.C, precision, cluster) is None:
+        st /= CLUSTER_SPEED[cluster]
+    t = steps * st + evals * ds.n_valsub * w + n_fc * ds.n_test * w
+    return t + RUN_OVERHEAD_S
 
 
 def cell_seconds(cell: CellSpec, ds: DatasetInfo, *, worst: bool, cluster: str = "markov2",

@@ -132,7 +132,7 @@ def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[
     exports = ",".join([
         "ALL", f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
         f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}",
-        f"TSFM_PACK={k}"])
+        f"TSFM_PACK={k}"] + ([f"TSFM_EXECUTOR_MODULE={sub['executor_module']}"] if sub.get("executor_module") else []))
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
             f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(elements(sub, indices), sub['throttle'] if throttle is None else throttle)}",
             f"--output={jobs}/logs/%A_%a.out", "--open-mode=append", f"--export={exports}",
@@ -260,7 +260,8 @@ def make_followup(nas, sub: dict, settings_values: dict) -> int:
                         image=sub["image"], image_sha256=sub["image_sha256"], time_limit_s=sub["time_limit_s"],
                         throttle=sub["throttle"], usd_per_gpu_h=sub.get("usd_per_gpu_h"),
                         note=f"fp32 follow-ups of {sub['submission']}", pack=int(sub.get("pack", 1)),
-                        pack_slowdown=float(sub.get("pack_slowdown", 1.0)), low_throttle=int(sub.get("low_throttle", 0)))
+                        pack_slowdown=float(sub.get("pack_slowdown", 1.0)), low_throttle=int(sub.get("low_throttle", 0)),
+                        executor_module=sub.get("executor_module", ""))
     done_marker.write_text(json.dumps(sorted(seen | set(new))))
     nsub, ntl = bd.read_submission(nas.jobs, name)
     idx = [t["task"] for t in ntl]

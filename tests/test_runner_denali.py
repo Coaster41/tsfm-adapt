@@ -1,0 +1,145 @@
+"""Denali STEP 1-3 tooling (CPU, no GPU, no Slurm): measured cost tables, grid order, makespan, gates plan,
+finalize of results, bridge compare on a toy root."""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import pytest
+
+from tsfm_adapt.contracts.runspec import CellSpec
+from tsfm_adapt.runner import bridge as br
+from tsfm_adapt.runner import costmodel as cm
+from tsfm_adapt.runner import denali_gates as dg
+from tsfm_adapt.runner import denali_report as dr
+from tsfm_adapt.runner.hfcache import PART2
+
+
+def _ds():
+    return {
+        "dev_big": cm.DatasetInfo("dev_big", "development", 48, 2048, 512, 10000, 10**7, (64, 512, 4096, 32768)),
+        "dev_small": cm.DatasetInfo("dev_small", "development", 12, 512, 100, 200, 3000, (64, 512, 4096)),
+        "hold": cm.DatasetInfo("hold", "holdout", 30, 512, 512, 800, 300000, (4096,)),
+    }
+
+
+@pytest.fixture
+def tables(tmp_path, monkeypatch):
+    (tmp_path / "step_denali.json").write_text(json.dumps({"moirai2-11m": {"full|2048|bf16": 0.01, "head|512|bf16": 0.002}}))
+    (tmp_path / "inference_denali.jsonl").write_text(
+        "".join(json.dumps({"model": "moirai2-11m", "C": c, "H": h, "s_per_window": 1e-5}) + "\n" for c in (512, 2048) for h in (12, 60)))
+    monkeypatch.setenv("TSFM_COST_TABLES", str(tmp_path))
+    cm._step_table.cache_clear()
+    yield tmp_path
+    cm._step_table.cache_clear()
+
+
+def test_measured_tables_override_a5000(tables):
+    assert cm.step_s("moirai2-11m", "full", 2048, "bf16", "denali") == 0.01
+    assert cm.step_s("moirai2-11m", "full", 2048, "fp32", "denali") == pytest.approx(0.01 * cm.FP32_FACTOR)
+    assert cm.step_s("moirai2-11m", "full", 2048, "bf16") != 0.01           # markov-2 / no cluster: A5000 numbers
+    assert cm.measured_step_s("tirex2-83m", "full", 2048, "bf16", "denali") is None
+    ds = _ds()["dev_big"]
+    fast = cm.run_seconds("moirai2-11m", "full", 4096, ds, worst=True, cluster="denali")
+    slow = cm.run_seconds("moirai2-11m", "full", 4096, ds, worst=True, cluster="markov2")
+    assert fast < slow
+    assert fast == pytest.approx(2000 * 0.01 + (1 + 80) * 512 * 1e-5 + 2 * 10000 * 1e-5 + cm.RUN_OVERHEAD_S)
+
+
+def test_grid_order_budget_major_part2_full_first(tables):
+    ds = _ds()
+    cells = dr.denali_cells(ds, models=("moirai2-11m", "tirex2-83m"))
+    tasks = dr.pack_grid(cells, ds, 23 * 3600)
+    seq = [(c.budget, c.model, c.method) for t in tasks for c in t.cells]
+    order = [dr.GRID_ORDER.index(b) for b, _, _ in seq]
+    assert order == sorted(order)
+    first_4096 = [x for x in seq if x[0] == 4096]
+    k = max(i for i, x in enumerate(first_4096) if x[1] in PART2 and x[2] == "full")
+    assert all(x[1] in PART2 and x[2] == "full" for x in first_4096[:k + 1])
+    assert [t.task for t in tasks] == list(range(len(tasks)))
+    assert sorted(c.cell_id for t in tasks for c in t.cells) == sorted(c.cell_id for c in cells)
+
+
+def test_makespan_and_mc():
+    assert dr.makespan([1, 1, 1, 1], 2) == 2
+    assert dr.makespan([3, 1, 1, 1], 2) == 3
+    ds = _ds()
+    cells = [CellSpec("moirai2-11m", "dev_big", "full", 4096), CellSpec("moirai2-11m", "dev_small", "head", 64)]
+    mc = dr.mc_total(cells, ds, draws=50)
+    assert mc["p90_s"] > 0 and 0.5 < mc["mc_mean_s"] / mc["expected_s"] < 1.5
+
+
+def test_parity_rel_err():
+    import numpy as np
+    ref = np.ones((4, 3, 2))
+    x = ref.copy()
+    x[0, 0, 0] = 1.5
+    assert dg._rel_err(x, ref) == pytest.approx(0.5)
+    assert dg._rel_err(x, ref, 0.5) == 0.0
+
+
+def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
+    nas = tmp_path / "nas"
+    for d in ("jobs", "status", "envs", "releases/REL/data"):
+        (nas / d).mkdir(parents=True)
+    (nas / "envs" / "CURRENT").write_text("img.sif\n")
+    (nas / "envs" / "img.json").write_text(json.dumps({"sha256": "ab" * 32}))
+    csv = Path(dr.__file__).resolve().parents[3] / "data" / "datasets.csv"
+    monkeypatch.setenv("NAS_ROOT", str(nas))
+    monkeypatch.setenv("TSFM_CLUSTER", "markov2")
+    from tsfm_adapt import settings
+    settings.get_settings.cache_clear()
+    request_cleanup = settings.get_settings.cache_clear
+    assert dg.main(["plan", "g1", "--release", "REL", "--allow-missing-release", "--datasets-csv", str(csv)]) == 0
+    gj = json.loads((nas / "jobs" / "g1" / "gates.json").read_text())
+    kinds = [g["kind"] for g in gj["tasks"]]
+    assert kinds[0] == "env" and kinds.count("model") == 13 and kinds[-1] == "preempt" and "data" in kinds
+    tasks = json.loads((nas / "jobs" / "g1" / "tasks.json").read_text())
+    data_ds = {c["dataset"] for t, g in zip(tasks, gj["tasks"]) if g["kind"] == "data" for c in t["cells"]}
+    assert len(data_ds) == 33
+    assert all(g["est_s_a5000"] <= dg.TASK_CAP_S for g in gj["tasks"] if g["kind"] == "data")
+    line = (nas / "jobs" / "g1" / "submit.txt").read_text()
+    assert "--array=0-" in line and "%8" in line and "--requeue" in line and "denali_gates.sbatch" in line
+    assert "spot.p" in line and "--exclude=denali-[11-16]" in line and "--time=02:00:00" in line and "tee -a" in line
+    tsv = (nas / "jobs" / "g1" / "gates.tsv").read_text().splitlines()
+    assert len(tsv) == len(gj["tasks"]) and tsv[1].split("\t")[1] == "model"
+    # finalize: a failed part makes the task fail loudly (exit 1, pass false)
+    ok = tmp_path / "ok.json"
+    ok.write_text(json.dumps({"pass": True}))
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps({"pass": False, "issues": ["x"]}))
+    out = tmp_path / "res.json"
+    assert dg.main(["finalize", "--task", "1", "--name", "n", "--kind", "model", "--part", f"a={ok}", "--out", str(out)]) == 0
+    assert dg.main(["finalize", "--task", "1", "--name", "n", "--kind", "model", "--part", f"a={ok}", "--part", f"b={bad}",
+                    "--out", str(out)]) == 1
+    assert json.loads(out.read_text())["failed_parts"] == ["b"]
+    assert dg.main(["finalize", "--task", "1", "--name", "n", "--kind", "model", "--part", f"a={tmp_path / 'missing.json'}",
+                    "--out", str(out)]) == 1
+    assert dg.main(["finalize", "--task", "1", "--name", "n", "--kind", "model", "--part", f"a={ok}", "--shell-error", "boom",
+                    "--out", str(out)]) == 1
+    # COMMANDS.md before any result: STEP 1 line present, STEP 3 pending
+    md = dr.write_commands(dr._nas(), gates="g1", gj=gj, repo_copy=tmp_path / "DENALI_COMMANDS.md")
+    assert "denali_gates.sbatch" in md and "(generated by STEP 2 finalize)" in md
+    request_cleanup()
+
+
+def test_bridge_compare_toy(tmp_path):
+    from tsfm_adapt.contracts import outputs as out
+
+    def write(root: Path, cell, lr, g):
+        for r in [x for x in cell.sweep_runs()] + cell.seed_runs(lr):
+            d = out.run_dir(root, r)
+            d.mkdir(parents=True)
+            (d / "DONE.json").write_text("{}")
+            (d / "record.json").write_text(json.dumps({"status": "ok", "val_loss_step0": 1.0,
+                                                       "ft_effect_val_loss": math.exp(-g), "run_id": r.run_id}))
+    for c in br.cells():
+        write(tmp_path / "bridge" / "markov2" / "results", c, "m1", 0.03)
+        write(tmp_path / "bridge" / "denali" / "results", c, "m1", 0.033)
+    res = br.compare(tmp_path)
+    assert res["complete"] and res["mean_signed_delta"] == pytest.approx(0.003, abs=1e-9)
+    assert all(abs(r["delta_g_val"] - 0.003) < 1e-9 for r in res["cells"])
+    assert not res["pass"]  # mean signed 0.003 > 0.002
+    assert "FAIL" in br.compare_md(res)
