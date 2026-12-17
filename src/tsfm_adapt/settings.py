@@ -120,6 +120,12 @@ class NasLayout:
     @property
     def sealed_holdout(self) -> Path: return self.sealed / "holdout"
     @property
+    def deltaw(self) -> Path: return self.results / "deltaw"     # M10 sidecar areas (contracts.sidecar)
+    @property
+    def adapters(self) -> Path: return self.results / "adapters"
+    @property
+    def superseded(self) -> Path: return self.results / "superseded"  # fp32 markers
+    @property
     def status(self) -> Path: return self.root / "status"        # heartbeats, job records (§5)
 
     def release(self, git_sha: str) -> Path:
@@ -127,7 +133,8 @@ class NasLayout:
 
     def create(self) -> None:
         for p in (self.raw, self.processed, self.frozen, self.hf_cache, self.releases, self.envs, self.jobs,
-                  self.runs, self.sealed_unseen_dev, self.sealed_holdout, self.status):
+                  self.runs, self.sealed_unseen_dev, self.sealed_holdout, self.deltaw, self.adapters,
+                  self.superseded, self.status):
             p.mkdir(parents=True, exist_ok=True)
 
 
@@ -150,6 +157,8 @@ class Settings:
     def cache_root(self) -> Path: return self._p("CACHE_ROOT")
     @property
     def hf_home(self) -> Path: return self._p("HF_HOME")
+    @property
+    def hf_hub_cache(self) -> Path: return self._p("HF_HUB_CACHE")  # = HF_HOME (flat hub layout)
     @property
     def gift_eval(self) -> Path: return self._p("GIFT_EVAL")
     @property
@@ -179,7 +188,7 @@ def get_settings() -> Settings:
     return load_settings()
 
 
-def export_env(s: Settings | None = None, keys: tuple[str, ...] = ("HF_HOME", "HF_HUB_OFFLINE")) -> None:
+def export_env(s: Settings | None = None, keys: tuple[str, ...] = ("HF_HOME", "HF_HUB_CACHE", "HF_HUB_OFFLINE")) -> None:
     """Put selected settings into ``os.environ`` (call before importing HF libraries)."""
     s = s or get_settings()
     for k in keys:
