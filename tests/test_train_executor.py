@@ -455,6 +455,25 @@ def test_attempts_exhausted(env):
     assert execute_run(spec, env).outcome == "attempts_exhausted"
 
 
+def test_zs_attempts_held_by_concurrent_cells(env, monkeypatch):
+    """Shared ZS run whose attempts are held by concurrent cells: wait for their DONE -> skipped_done."""
+    import dataclasses
+    from tsfm_adapt.finetune import run as R
+
+    spec = rs.zs_run("toy-1m", "toy")
+    for _ in range(st.MAX_ATTEMPTS):
+        st.claim_attempt(env.status_root, spec.run_id, {})
+    other = dataclasses.replace(env, claim_attempts=False)
+    monkeypatch.setattr(R, "ZS_CLAIM_POLL_S", 0.0)
+    monkeypatch.setattr(R.time, "sleep", lambda s: R.execute_run(spec, other))  # the other cell publishes
+    assert R.execute_run(spec, env).outcome == "skipped_done"
+    monkeypatch.setattr(R, "ZS_CLAIM_WAIT_S", 0.0)
+    spec2 = rs.zs_run("toy-1m", "toy", role="zs_l1")
+    for _ in range(st.MAX_ATTEMPTS):
+        st.claim_attempt(env.status_root, spec2.run_id, {})
+    assert R.execute_run(spec2, env).outcome == "attempts_exhausted"
+
+
 # ------------------------------------------------------------------------------------------ heartbeat
 def test_heartbeat_throttle_and_fields(tmp_path):
     t = [0.0]

@@ -345,6 +345,10 @@ def finished_record(spec: RunSpec, ctx: ExecContext) -> dict | None:
     return None
 
 
+ZS_CLAIM_WAIT_S = 900.0  # shared ZS run: wait this long for a concurrent claimant's DONE
+ZS_CLAIM_POLL_S = 30.0
+
+
 def _claim(spec: RunSpec, ctx: ExecContext) -> int | None:
     if not (ctx.claim_attempts and ctx.status_root):
         return 1
@@ -360,6 +364,15 @@ def execute_run(spec: RunSpec, ctx: ExecContext) -> RunOutcome:
         if out.is_finished(final, chash, ctx.code_hash):
             return RunOutcome(spec.run_id, "skipped_done", json.loads((final / "record.json").read_text()))
         attempt = _claim(spec, ctx)
+        if attempt is None and spec.method == ZS:
+            # Shared ZS runs (one per model x dataset x precision, run by every cell of that dataset): packed and
+            # concurrent cells claim attempts at the same time, so "exhausted" can mean "others are running it".
+            # Wait for their DONE (NFS lag ~60 s) before flagging (lead, smoke 12-17).
+            deadline = time.monotonic() + ZS_CLAIM_WAIT_S
+            while time.monotonic() < deadline:
+                time.sleep(ZS_CLAIM_POLL_S)
+                if out.is_finished(final, chash, ctx.code_hash):
+                    return RunOutcome(spec.run_id, "skipped_done", json.loads((final / "record.json").read_text()))
         if attempt is None:
             return RunOutcome(spec.run_id, "attempts_exhausted")
         tmp = out.temp_dir(final, ctx.cluster, ctx.job, attempt)
