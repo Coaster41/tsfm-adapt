@@ -36,8 +36,10 @@ and micro/eval-batch table in the doc.
 Job IDs: datalab k4 43947/43948/43949/43950, datalab 313 43951/43953/43954/43955,
 low k4 43956/43957/43958/43959, low 313 43960/43961/43962/43963 (also in `jobs/<name>/jobids.txt`).
 Part 2 full FT (chronos2-28m, toto2-22m) first within each budget (bundle priority).
+nar_pos + dysts (spec §11: in the fine-tuning grid; 144 cells, 20 GPU-h expected) appended to the chain ends:
+`m2-synth` 43966 (datalab) / 43968 (low), `m2t313-synth` 43967 / 43969.
 
-**Projection.** Expected 279 GPU-h (worst 643; A7 cost model, packing applied). markov-2 is 5/8 GPUs busy with other users,
+**Projection.** 2,052 cells; expected 300 GPU-h (worst 696; A7 cost model, packing applied). markov-2 is 5/8 GPUs busy with other users,
 so ~3 GPUs now: **expected finish ≈ 12-21** (12-20 with 4 GPUs), worst ≈ 12-25. low.p elements start only when GPUs free up.
 
 **8. Monitor**: `/loop` cron job 36de0083, every 15 min (session-only). First daily report: `docs/status/2026-12-17.md`.
