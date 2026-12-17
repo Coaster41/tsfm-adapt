@@ -65,3 +65,10 @@ gets every freed GPU first, so low.p waits as long as any datalab.p job is pendi
 and resubmitted on datalab.p in budget order. Chains: k=4: 43948 → 44048 → 43949 → 44049 → 43950 → 44050 → 43966 → 44051 (%3);
 toto2-313m: 43978 → 44052 → 43979 → 44053 → 43980 → 44054 → 43981 → 44055 → 43982 → 44056 (%1). A lead-session watcher
 releases each next array early, using only the slots the current array's tail leaves free, so datalab.p stays ≤ 4.
+
+**Update 12-17 15:01, toto2-313m OOM at k = 1.** Task 6 of `m2t313k1-b4096` (44052_6) ran out of memory on 5 runs: hierarchical_sales
+head s1–s2 and ilinet LoRA at all three LRs. PyTorch held 22.5 GiB of live tensors in one process, and the cells after them
+succeeded. So this is memory held across runs within a task (likely reference cycles not yet collected), not a batch-size
+problem; it probably also caused the k = 2 OOMs. Resubmitted as 44125 (attempt 2, fresh process) in the toto2-313m chain
+before 43979. **For train:** `gc.collect()` + `torch.cuda.empty_cache()` between runs in the executor would fix this (a code
+change, so a new release; your call).
