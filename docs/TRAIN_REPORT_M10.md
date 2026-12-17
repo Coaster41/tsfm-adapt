@@ -1,7 +1,6 @@
 # Train: M10 changes (2026-12-16)
 Branch `claude/train-worktree-impl-a0105c`, main merged (`1c3460a`, schema 2), nothing pushed. CPU: **92 passed, 3 skipped**
 (GPU file). GPU: 6 real-table cells passed (jobs 43896/43897, markov-2 A5000, ≤ 2 GPUs). No test metric read.
-
 ## Changed
 1. **Forecasts:** `run._store` passes float32 data-unit forecasts to `outputs.write_forecast`, which writes float16 q/s_w + float32 s_w,
    including the sealed groups (both files in `sealed_outputs`). `f16_overflow` replaced by `nonfinite`. No `deployed` file.
