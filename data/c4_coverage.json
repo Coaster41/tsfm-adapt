@@ -1,0 +1,11 @@
+{
+ "note": "trained/unsampled here = covered / not covered by the first b_eff ids of the frozen draw (seeds 0-2), within the M3 test sample; per-run groups come from the sampled-index log",
+ "n_unseen_eligible_dev": 19,
+ "n_passing_coverage_50_by_budget": {
+  "64": 6,
+  "512": 11,
+  "4096": 15,
+  "32768": 18
+ },
+ "rule": "coverage_50"
+}

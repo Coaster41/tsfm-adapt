@@ -3,11 +3,13 @@
     results/runs/<model>/<dataset>/<run_id>/            published by one os.rename of a temp dir
         record.json                                     RunRecord (validation-side only; no test metrics)
         sampled_idx.npy                                 int32 [steps_run, 32] pool window ids per optimizer step
-        forecasts/<group>__<ckpt>.npy                   float16 [n_windows, n_levels, H]  (non-sealed groups)
-        adapter.safetensors | delta_w.safetensors       optional (D14, F6)
-        ckpts/step<k>.safetensors                       optional (D14 intermediate checkpoints)
+        forecasts/<group>__<ckpt>.npy                   float16 q / s_w  [n_windows, n_levels, H]  (M10)
+        forecasts/<group>__<ckpt>.scale.npy             float32 s_w [n_windows] = max |q| per window (1 if 0)
         DONE.json                                       written last, inside the temp dir
-    results/sealed/<root>/forecasts/<model>/<dataset>/<run_id>/<group>__<ckpt>.npy   sealed groups (§9.1)
+    results/sealed/<root>/forecasts/<model>/<dataset>/<run_id>/<group>__<ckpt>{,.scale}.npy  sealed groups (§9.1)
+
+No ΔW, adapter or checkpoint file is ever inside a run directory (M10): they go to the separate
+``deltaw/`` and ``adapters/`` areas (``contracts.sidecar``); D14 intermediate checkpoints are off.
 
 A run is finished iff ``DONE.json`` exists in the published directory and its config and code hashes
 equal the current ones (M7). Exceptions, OOM and kills leave no DONE: the run restarts from step 0.
@@ -29,15 +31,19 @@ from tsfm_adapt.contracts.hashing import sha256_file
 from tsfm_adapt.contracts.runspec import RunSpec
 
 FORECAST_DTYPE = np.float16
-CKPTS = ("ft_effect", "deployed", "zs")  # deployed only if != ft_effect and != step 0
+SCALE_DTYPE = np.float32
+SCALE_SUFFIX = ".scale.npy"
+CKPTS = ("ft_effect", "zs")  # M10: no separate deployed file
 FORECAST_GROUPS = ("test", "unseen", "draws")  # 'draws' = zs_l1 on the union of draw windows
 SAMPLED_IDX_DTYPE = np.int32
 DONE_STATUSES = ("ok", "diverged")  # a diverged run is finished (excluded from selection, §4.3)
+# Never inside a run directory (M10): ΔW/adapters live in contracts.sidecar areas; D14 checkpoints are off.
+RUN_DIR_FORBIDDEN = re.compile(r"(\.safetensors|\.pt|\.bin)$|(^|/)ckpts/")
 
 # ---- record schema --------------------------------------------------------------------------------
 RECORD_REQUIRED = {
-    # identity
-    "schema_version", "run_id", "cell_id", "spec",
+    # identity (schema_version is set by write_record, not by the caller)
+    "run_id", "cell_id", "spec",
     # resolved config and hashes (§4.1, §13.1)
     "config", "config_hash", "code_hash", "image_hash", "frozen_sha256", "model_revision",
     "train_ids_sha256", "val_ids_sha256", "test_ids_sha256", "sampled_idx_sha256",
@@ -105,18 +111,32 @@ def forecast_name(group: str, ckpt: str) -> str:
     return f"{group}__{ckpt}.npy"
 
 
+def scale_path(forecast_path: Path) -> Path:
+    """The float32 s_w file stored next to a forecast file."""
+    p = Path(forecast_path)
+    return p.with_name(p.name[: -len(".npy")] + SCALE_SUFFIX)
+
+
 def temp_dir(final: Path, cluster: str, job: str, attempt: int) -> Path:
     """Sibling of the final directory, so the publish rename stays inside one NFS directory."""
     return final.parent / f".{final.name}.tmp-{cluster}-{job}-a{attempt}"
 
 
 # ---- writers ----------------------------------------------------------------------------------------
-def write_forecast(path: Path, arr: np.ndarray, n_levels: int, horizon: int) -> str:
-    """Write one forecast array (rows in the order of FrozenDataset.test_windows(group)); return sha256."""
-    if arr.dtype != FORECAST_DTYPE:
-        raise TypeError(f"forecasts are stored as float16, got {arr.dtype}")
-    if arr.ndim != 3 or arr.shape[1:] != (n_levels, horizon):
-        raise ValueError(f"forecast shape {arr.shape} != (n, {n_levels}, {horizon})")
+def window_scale(q: np.ndarray) -> np.ndarray:
+    """s_w = max |q| over levels and steps of each window (finite values only); 1 where that is 0 or
+    nothing is finite. Computed from the forecast itself, never from the loss scale (M10: the M2
+    scale contains the target mean and would leak sealed-target magnitude)."""
+    a = np.abs(np.asarray(q, dtype=np.float64)).reshape(len(q), -1)
+    a = np.where(np.isfinite(a), a, 0.0)
+    s = a.max(axis=1) if a.shape[1] else np.zeros(len(q))
+    s = np.where(s > 0, s, 1.0).astype(SCALE_DTYPE)
+    if not np.isfinite(s).all():  # |q| beyond float32 range
+        raise ValueError("forecast magnitude exceeds float32")
+    return s
+
+
+def _save_npy(path: Path, arr: np.ndarray) -> str:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".part")
     with open(tmp, "wb") as f:
@@ -127,12 +147,37 @@ def write_forecast(path: Path, arr: np.ndarray, n_levels: int, horizon: int) -> 
     return sha256_file(path)
 
 
+def write_forecast(path: Path, q: np.ndarray, n_levels: int, horizon: int) -> dict[str, str]:
+    """Write one forecast (rows in the order of FrozenDataset.test_windows(group), or zs_l1_ids for
+    'draws') as float16 q / s_w plus float32 s_w [n] (M10). ``q`` is the model's float32/float64
+    output in data units; float16 input is refused (it may already have overflowed). Returns
+    {str(path): sha256, str(scale_path): sha256}; pass both to make_done for sealed forecasts."""
+    q = np.asarray(q)
+    if q.dtype not in (np.float32, np.float64):
+        raise TypeError(f"pass the float32/float64 forecast; the writer scales and casts (got {q.dtype})")
+    if q.ndim != 3 or q.shape[1:] != (n_levels, horizon):
+        raise ValueError(f"forecast shape {q.shape} != (n, {n_levels}, {horizon})")
+    s = window_scale(q)
+    z = (q / s[:, None, None]).astype(FORECAST_DTYPE)  # |z| <= 1: no float16 overflow
+    path = Path(path)
+    sp = scale_path(path)
+    return {str(sp): _save_npy(sp, s), str(path): _save_npy(path, z)}
+
+
 def write_sampled_idx(path: Path, idx: np.ndarray, batch: int = 32) -> str:
     idx = np.asarray(idx)
     if idx.ndim != 2 or idx.shape[1] != batch:
         raise ValueError(f"sampled_idx shape {idx.shape}")
     np.save(path, idx.astype(SAMPLED_IDX_DTYPE), allow_pickle=False)
     return sha256_file(path)
+
+
+def write_record(path: Path, record: dict) -> dict:
+    """Validate and write record.json; sets schema_version itself. Returns the written record."""
+    rec = {**record, "schema_version": SCHEMA_VERSION}
+    check_record(rec)
+    write_json(path, rec)
+    return rec
 
 
 def write_json(path: Path, obj: dict) -> None:
@@ -149,6 +194,11 @@ def make_done(tmp: Path, spec: RunSpec, record: dict, sealed_files: dict[str, st
     check_record(record)
     outputs = {str(p.relative_to(tmp)): sha256_file(p) for p in sorted(tmp.rglob("*"))
                if p.is_file() and p.name != "DONE.json"}
+    bad = [k for k in outputs if RUN_DIR_FORBIDDEN.search(k)]
+    if bad:
+        raise ValueError(f"weights/checkpoints do not belong in a run directory (use contracts.sidecar): {bad}")
+    if record["status"] == "diverged" and (sealed_files or any(k.startswith("forecasts/") for k in outputs)):
+        raise ValueError("diverged runs write no forecasts (M10)")
     done = {
         "schema_version": SCHEMA_VERSION, "run_id": spec.run_id, "spec": spec.to_dict(),
         "config_hash": record["config_hash"], "code_hash": record["code_hash"], "image_hash": record["image_hash"],
@@ -205,4 +255,14 @@ def is_finished(final: Path, config_hash: str, code_hash: str, verify_outputs: b
 
 
 def load_forecast(path: Path) -> np.ndarray:
-    return np.load(path, mmap_mode="r", allow_pickle=False)
+    """Forecast in data units, float32 [n, levels, H] = float16 file * s_w."""
+    z = np.load(path, allow_pickle=False)
+    s = np.load(scale_path(path), allow_pickle=False)
+    if z.dtype != FORECAST_DTYPE or s.dtype != SCALE_DTYPE or s.shape != (len(z),):
+        raise ValueError(f"bad forecast pair {path}")
+    return z.astype(np.float32) * s[:, None, None]
+
+
+def load_forecast_scaled(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """(float16 q / s_w memmap, float32 s_w): for scale-free metrics without materialising float32."""
+    return np.load(path, mmap_mode="r", allow_pickle=False), np.load(scale_path(path), allow_pickle=False)
