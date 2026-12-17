@@ -172,6 +172,30 @@ def do_sleep() -> None:
                        "n_records": len(want)})
 
 
+def do_sleep_hyp() -> None:
+    """The 153 Sleep-Cassette hypnograms (EDF+ annotations), sha256-verified against SHA256SUMS.txt."""
+    item = "sleep_edf_hypnograms"
+    if (tmp := start(item)) is None:
+        return
+    sums = urllib.request.urlopen(SLEEP_BASE + "SHA256SUMS.txt").read().decode()
+    want = [(h, f) for h, f in (ln.split(maxsplit=1) for ln in sums.splitlines() if ln.strip())
+            if f.startswith("sleep-cassette/SC") and f.endswith("-Hypnogram.edf")]
+    (tmp / "SHA256SUMS.txt").write_text(sums)
+    for i, (h, f) in enumerate(want):
+        dest = tmp / f
+        if dest.exists() and sha256(dest) == h:
+            continue
+        curl(SLEEP_BASE + f, dest)
+        if sha256(dest) != h:
+            raise SystemExit(f"sha256 mismatch {f}")
+        if i % 20 == 0:
+            print(f"  sleep_edf_hypnograms {i + 1}/{len(want)}", flush=True)
+    finish(item, tmp, {"source": SLEEP_BASE + "sleep-cassette/", "revision": "1.0.0", "licence": "ODC-By 1.0",
+                       "note": "Sleep-Cassette (SC) *-Hypnogram.edf only; sha256 verified vs SHA256SUMS.txt. "
+                               "Names differ from PSG files in the last two letters; match on the first 6 chars.",
+                       "n_records": len(want)})
+
+
 def do_ppg() -> None:
     item = "ppg_dalia"
     if (tmp := start(item)) is None:
@@ -222,6 +246,7 @@ def items() -> dict:
     d["freshretailnet_50k"] = lambda: do_hf_whole("freshretailnet_50k", "Dingdong-Inc/FreshRetailNet-50K", "CC BY 4.0")
     d["boom"] = lambda: do_hf_whole("boom", "Datadog/BOOM", "Apache-2.0")
     d["sleep_edf"] = do_sleep
+    d["sleep_edf_hypnograms"] = do_sleep_hyp
     d["ppg_dalia"] = do_ppg
     d["tennessee_eastman"] = do_tep
     for k, fs in GT_ITEMS.items():
@@ -249,7 +274,8 @@ def items() -> dict:
     return d
 
 
-REMOTE = list(TIME_ITEMS) + ["freshretailnet_50k", "tennessee_eastman", "ppg_dalia", "boom", "sleep_edf"]
+REMOTE = list(TIME_ITEMS) + ["freshretailnet_50k", "tennessee_eastman", "ppg_dalia", "boom", "sleep_edf",
+                                 "sleep_edf_hypnograms"]
 
 
 def main() -> None:

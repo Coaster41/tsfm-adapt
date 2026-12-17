@@ -1,0 +1,52 @@
+{
+ "C": 512,
+ "b_eff": {
+  "64": 64,
+  "512": 512,
+  "4096": 4096,
+  "32768": 32768
+ },
+ "budgets_run": [
+  4096
+ ],
+ "code_hash": "efacbe8bc9cf7bf135f88e5bf5560ea7a711a6a7",
+ "dataset_id": "us_treasury",
+ "dropped": {
+  "all_nan": 0,
+  "duplicate_series": 0,
+  "shorter_than_3H": 0
+ },
+ "frozen_sha256": "543e42a1d10f009c7411a17ed504aac21d626f0728f959b26eb2124eddbd01cc",
+ "halves": "window_parity",
+ "length_max": 9326,
+ "length_median": 9326,
+ "length_min": 9326,
+ "licence": "CC BY-NC 4.0 (TIME README)",
+ "mase_season": 5,
+ "model_season": 5,
+ "n_entities": 1,
+ "n_entities_testsub": 1,
+ "n_pool_windows": 322640,
+ "n_pool_windows_full": 322640,
+ "n_read": 40,
+ "n_sealed_series": 40,
+ "n_series": 40,
+ "n_sigval": 800,
+ "n_test_dropped": 0,
+ "n_test_unseen": 0,
+ "n_test_unseen_sampled": 0,
+ "n_test_windows": 800,
+ "n_test_windows_sampled": 800,
+ "n_unseen_entities": 0,
+ "n_val_dropped": 0,
+ "n_val_windows": 800,
+ "n_valsub": 512,
+ "n_windows_ctx2048": 0,
+ "processed_sha256": "243c2753104076de2a7f4aa65898ad7dd3030383364293c09a58e749af1873f4",
+ "seconds": 0.8,
+ "testsub": "all",
+ "trimmed_trailing_nan": 0,
+ "unseen_considered": false,
+ "unseen_eligible": false,
+ "w": 20
+}
