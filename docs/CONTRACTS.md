@@ -47,7 +47,7 @@ Every hard-coded path from inventory §7.7 now goes through settings (src, legac
 | `val_windows.parquet` | (series_idx, target_start, in_valsub, in_sigval); unseen excluded; val_id = row | `valsub`, `sigval` |
 | `test_windows.parquet` | (series_idx, target_start, entity_id, group ∈ {test, unseen}, in_testsub, half); test_id = row | `testsub` (M3), `split` |
 | `entities.parquet` | entity_id, n_series, n_pool_windows_full, unseen, in_testsub, half, pool_len_tercile | `unseen`, `testsub`, `split` |
-| `MANIFEST.json` | schema_version, code hash, sha256 of every file, keys used, counts | — |
+| `MANIFEST.json` | schema_version (**`TABLES_SCHEMA_VERSION` = 1**, separate from the run-output `SCHEMA_VERSION`; tables unchanged by M10), code hash, sha256 of every file, keys used, counts | — |
 
 **Loader API:** `FrozenDataset.open(id, verify=True)` gives `.H`, `.C`, `.budgets`, `.b_eff(b)`, `.series`, `.values` (memmap), `.context(s, t)`, `.target(s, t)`, `.n_pool`, `.pool_windows(ids)`, `.draw(seed)`, `.train_ids(seed, budget)` (sorted first b_eff ids), `.val_windows('valsub'|'sigval'|'all'|'outside_valsub')`, `.test_windows('test'|'unseen', sampled=True)` (forecast row order), `.entities`, `.verify()`. The data worktree may add builders; it must not change these signatures. `write_manifest()` is the helper it uses.
 

@@ -406,3 +406,26 @@ def test_hf_hub_cache_setting(monkeypatch):
     monkeypatch.setenv("HF_HOME", "/x/hf")
     for c in ("markov2", "denali"):
         assert str(st.load_settings(c).hf_hub_cache) == "/x/hf"
+
+
+# ---------------------------------------------------------------- §2 real frozen tables (tables schema 1)
+def test_tables_schema_separate_from_run_schema():
+    from tsfm_adapt.contracts import TABLES_SCHEMA_VERSION
+    assert TABLES_SCHEMA_VERSION == 1 and SCHEMA_VERSION == 2  # M10 changed run outputs, not the tables
+
+
+def _real_dataset_ids():
+    p = Path(__file__).resolve().parents[1] / "data" / "datasets.csv"
+    return list(pd.read_csv(p, keep_default_na=False).dataset_id) if p.exists() else []
+
+
+@pytest.mark.parametrize("dataset_id", _real_dataset_ids())
+def test_real_frozen_tables_verify(dataset_id):
+    if not (st.get_settings().nas.data / "frozen" / dataset_id / "MANIFEST.json").exists():
+        pytest.skip("NAS frozen tables not mounted")
+    fd = tb.FrozenDataset.open(dataset_id, verify=True)
+    assert fd.n_pool > 0
+
+
+def test_real_dataset_count():
+    assert len(_real_dataset_ids()) == 33

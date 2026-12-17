@@ -29,7 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
-from tsfm_adapt.contracts import SCHEMA_VERSION
+from tsfm_adapt.contracts import TABLES_SCHEMA_VERSION
 from tsfm_adapt.contracts.hashing import sha256_file
 
 BUDGETS = (64, 512, 4096, 32768)
@@ -151,7 +151,7 @@ def write_manifest(d: Path, dataset_id: str, code_hash: str, keys: dict, counts:
 
     files = {str(p.relative_to(d)): sha256_file(p) for p in sorted(Path(d).rglob("*"))
              if p.is_file() and p.name != "MANIFEST.json"}
-    m = {"schema_version": SCHEMA_VERSION, "dataset_id": dataset_id,
+    m = {"schema_version": TABLES_SCHEMA_VERSION, "dataset_id": dataset_id,
          "created_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
          "code_hash": code_hash, "files": files, "keys": keys, "counts": counts}
     (Path(d) / "MANIFEST.json").write_text(json.dumps(m, indent=1, sort_keys=True))
@@ -160,8 +160,8 @@ def write_manifest(d: Path, dataset_id: str, code_hash: str, keys: dict, counts:
 
 def verify_manifest(d: Path) -> None:
     m = json.loads((Path(d) / "MANIFEST.json").read_text())
-    if m["schema_version"] != SCHEMA_VERSION:
-        raise ValueError(f"{d}: schema_version {m['schema_version']} != {SCHEMA_VERSION}")
+    if m["schema_version"] != TABLES_SCHEMA_VERSION:
+        raise ValueError(f"{d}: tables schema_version {m['schema_version']} != {TABLES_SCHEMA_VERSION}")
     for rel, h in m["files"].items():
         if sha256_file(Path(d) / rel) != h:
             raise ValueError(f"{d}/{rel}: sha256 mismatch")

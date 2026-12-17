@@ -16,3 +16,6 @@ Writers set ``schema_version`` themselves; callers never pass it (M10).
 """
 
 SCHEMA_VERSION = 2  # 2: forecasts float16 q/s_w + s_w (M10); no deployed file; ΔW/adapters out of run dirs
+# Processed/frozen table manifests (``tables.write_manifest``/``verify_manifest``) have their own version: the table
+# format did not change in M10, so the NAS manifests stay at 1. Run outputs, heartbeats, job records, sidecars use SCHEMA_VERSION.
+TABLES_SCHEMA_VERSION = 1
