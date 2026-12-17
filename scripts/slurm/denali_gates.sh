@@ -77,8 +77,9 @@ gates() { py -m tsfm_adapt.runner.denali_gates "$@"; }
 # Runner part: the real grid body (staging, runner.array, executor, events, heartbeat), smoke schedule.
 runner() {  # smoke_root steps
   export TSFM_EXECUTOR_MODULE=tsfm_adapt.runner.train_smoke_executor TSFM_SMOKE_ROOT=$1 TSFM_SMOKE_STEPS=$2
-  if [[ $LOCAL == 1 ]]; then
-    py -m tsfm_adapt.runner.array --submission "$TSFM_SUBMISSION" --task "$IDX" --no-stage &
+  if [[ $LOCAL == 1 ]]; then  # a simple command, so $! is the runner itself (signals reach it)
+    env PYTHONPATH="$CODE/src" TSFM_REPO="$CODE" TSFM_CODE_HASH="$TSFM_RELEASE" "${TSFM_PYTHON:-python}" \
+      -m tsfm_adapt.runner.array --submission "$TSFM_SUBMISSION" --task "$IDX" --no-stage &
   else
     bash "$TSFM_RELEASE_DIR/scripts/slurm/grid_job.sh" &
   fi
@@ -125,7 +126,8 @@ case $KIND in
     mkdir -p "$PRE"
     if [[ ! -e $PRE/killed ]]; then
       runner_bg() { export TSFM_EXECUTOR_MODULE=tsfm_adapt.runner.train_smoke_executor TSFM_SMOKE_ROOT=$B TSFM_SMOKE_STEPS=$STEPS
-        if [[ $LOCAL == 1 ]]; then py -m tsfm_adapt.runner.array --submission "$TSFM_SUBMISSION" --task "$IDX" --no-stage &
+        if [[ $LOCAL == 1 ]]; then env PYTHONPATH="$CODE/src" TSFM_REPO="$CODE" TSFM_CODE_HASH="$TSFM_RELEASE" \
+          "${TSFM_PYTHON:-python}" -m tsfm_adapt.runner.array --submission "$TSFM_SUBMISSION" --task "$IDX" --no-stage &
         else bash "$TSFM_RELEASE_DIR/scripts/slurm/grid_job.sh" & fi; CHILD=$!; }
       runner_bg
       until compgen -G "$B/results/runs/*/*/*__s0__*/DONE.json" > /dev/null; do
