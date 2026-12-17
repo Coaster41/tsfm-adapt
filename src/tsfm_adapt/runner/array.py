@@ -199,7 +199,7 @@ def run_task(job: Job, task: dict, *, executor, code_root: Path, cache_root: Pat
         threading.Thread(target=pulse, daemon=True).start()
         ctx = executor.make_context(results_root=job.nas_root / "results", status_root=job.status_root,
                                     nas_root=nas_view, cluster=job.cluster, code_hash=code_hash,
-                                    image_hash=image_hash, heartbeat=hb)
+                                    image_hash=image_hash, heartbeat=hb, packed=job.pack > 1)
         for c in cells:
             if stop.is_set():
                 break

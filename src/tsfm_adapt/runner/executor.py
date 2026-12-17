@@ -16,10 +16,12 @@ def make_heartbeat(status_root: Path, cluster: str, submission: str, runs_total:
 
 
 def make_context(*, results_root: Path, status_root: Path, nas_root: Path, cluster: str, code_hash: str,
-                 image_hash: str, heartbeat, save_d14: bool = False):
+                 image_hash: str, heartbeat, packed: bool = False):
+    """M10: D14 checkpoints are off; ΔW/adapters stage under LOCAL_SCRATCH (ExecContext.local_root default).
+    ``packed`` is recorded in the run record (k runner processes share the GPU)."""
     from tsfm_adapt.finetune.run import ExecContext
     return ExecContext(results_root=results_root, status_root=status_root, nas_root=nas_root, cluster=cluster,
-                       code_hash=code_hash, image_hash=image_hash, heartbeat=heartbeat, save_d14=save_d14)
+                       code_hash=code_hash, image_hash=image_hash, heartbeat=heartbeat, packed=packed)
 
 
 def execute_cell(cell, ctx):

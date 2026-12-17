@@ -2,13 +2,13 @@
 
     PYTHONPATH=src python scripts/slurm/a7_tables.py --datasets-csv data/datasets.csv [--json out.json]
 
-Storage follows what train's run.py writes (12-16 WIP): one float16 forecast file per run (ft_effect; the
-deployed checkpoint never needs its own file) over the M3 test-entity sample (both groups, sealed included),
-ZS forecasts once per (model, dataset) + L1 ZS on the union of the three seeds' draws (9 levels), sampled-index
-logs, adapters (head/LoRA trainable params, fp32) for every run, ΔW (fp32 trainable diff; Part 2 models,
-development, 4096/32768, head and full), D14 checkpoints (matched tier, 4096, steps 25..1600, trainable params).
-Every run of a cell keeps its outputs (seed-0 sweep at all LRs + seeds 1-2). Datasets not yet in datasets.csv
-are added with conservative assumptions (ASSUMED).
+Storage follows CONTRACTS §4/§4a (schema 2, M10): per training run one float16 forecast file (q / s_w, ft_effect
+only, no deployed file) + its float32 scale [n] over the M3 test-entity sample (both groups, sealed included);
+ZS forecasts once per (model, dataset) + L1 ZS (9 levels) on the union of the seeds 0-2 draws at the dataset's
+largest run budget; sampled-index logs; records. NAS sidecar areas, selected LR only (seed 0 + seeds 1-2):
+adapters = head/LoRA trainable params (fp32), all models; ΔW = fp32 full-FT diff, Part 2 models, development,
+4096/32768. Node-local staging holds every seed-0 sweep run's file until LR selection (peak per cell shown).
+D14 checkpoints off. Replacement seeds (3-4) not counted (rare; same size as a seed run).
 """
 
 from __future__ import annotations
@@ -21,10 +21,10 @@ from tsfm_adapt.runner import costmodel as cm
 from tsfm_adapt.runner.bundles import build_cells
 from tsfm_adapt.runner.hfcache import ROSTER
 
-PART2 = ("chronos2-28m", "chronos3-25m", "toto2-22m", "timestral-28m", "flowstate-r1.1", "moirai2-11m",
-         "kairos-23m", "timestral-5m", "timestral-123m", "timestral-209m")
-MATCHED = ("chronos2-28m", "chronos3-25m", "toto2-22m", "timestral-28m", "moirai2-11m", "flowstate-r1.1", "kairos-23m")
-D14_STEPS = (25, 50, 100, 200, 400, 800, 1600)
+from tsfm_adapt.contracts.sidecar import DELTAW_BUDGETS, PART2_MODELS
+
+SELECTED_RUNS = 3  # seeds 0-2 at the selected LR
+MARKOV2_MODELS = ("chronos2-28m", "chronos2-120m", "chronos2-synth", "toto2-4m", "toto2-22m", "toto2-313m")
 LEVELS = {m: (21 if m.startswith("timestral") else 9) for m in ROSTER}
 # trainable params (head, lora, full) from the pilot run table; chronos2-synth = chronos2-120m
 TRAINABLE = {
@@ -39,45 +39,43 @@ TRAINABLE = {
     "timesfm25-200m": (32768000, 2048000, 231289280), "timesfm3-331m": (737856, 3276800, 330710976),
 }
 TRAINABLE["chronos2-synth"] = TRAINABLE["chronos2-120m"]
-ASSUMED = {  # not yet in datasets.csv (12-16): sample capped at 10k, all budgets
-    "mit_bih": ("development", 60, 2048), "sleep_edf": ("development", 60, 2048),
-    "tennessee_eastman": ("development", 48, 2048), "ppg_dalia": ("holdout", 60, 2048),
-}
 RECORD_BYTES = 100e3  # record.json + DONE.json + logs per run
 
 
 def datasets(path: str) -> dict:
-    ds = {d: i for d, i in cm.load_datasets(path).items() if i.role in ("development", "holdout")}
-    for d, (role, H, C) in ASSUMED.items():
-        if d not in ds:
-            ds[d] = cm.DatasetInfo(d, role, H, C, 512, 10000, 10**7, (4096,) if role == "holdout" else (64, 512, 4096, 32768))
-    return ds
+    return {d: i for d, i in cm.load_datasets(path).items() if i.role in ("development", "holdout")}
 
 
-def storage(ds: dict, models=tuple(ROSTER)) -> dict:
+def storage(ds: dict, models=tuple(ROSTER)) -> tuple[dict, float]:
+    """NAS bytes by item, and the largest node-local staging of one cell (bytes)."""
     mi = cm.METHOD_IX
-    tot = {"forecasts": 0.0, "zs": 0.0, "zs_l1": 0.0, "sampled_idx": 0.0, "adapters": 0.0, "delta_w": 0.0,
-           "d14": 0.0, "records": 0.0}
+    tot = {"forecasts": 0.0, "zs": 0.0, "zs_l1": 0.0, "sampled_idx": 0.0, "records": 0.0,
+           "adapters (NAS)": 0.0, "delta_w (NAS)": 0.0}
+    stage_max = 0.0
     for m in models:
         L = LEVELS[m]
         for d, i in ds.items():
-            tot["zs"] += i.n_test * L * i.H * 2
-            tot["zs_l1"] += i.n_l1 * 9 * i.H * 2
+            tot["zs"] += i.n_test * (L * i.H * 2 + 4)
+            tot["zs_l1"] += i.n_l1 * (9 * i.H * 2 + 4)
         for c in build_cells([m], ds):
             i = ds[c.dataset]
-            R = PROTOCOL_ROWS[c.budget]["runs_per_cell"]
+            row = PROTOCOL_ROWS[c.budget]
+            R = row["runs_per_cell"]
             steps = cm.EXPECTED_STEPS[m][cm.BUDGET_IX[c.budget]][mi[c.method]]
             p = TRAINABLE[m][mi[c.method]] * 4
-            tot["forecasts"] += R * i.n_test * L * i.H * 2
+            tot["forecasts"] += R * i.n_test * (L * i.H * 2 + 4)
             tot["sampled_idx"] += R * steps * 32 * 4
             tot["records"] += R * RECORD_BYTES
+            staged = False
             if c.method in ("head", "lora"):
-                tot["adapters"] += R * p
-            if m in PART2 and i.role == "development" and c.budget in (4096, 32768) and c.method != "lora":
-                tot["delta_w"] += R * p
-            if m in MATCHED and c.budget == 4096:
-                tot["d14"] += R * sum(s <= steps for s in D14_STEPS) * p
-    return tot
+                tot["adapters (NAS)"] += SELECTED_RUNS * p
+                staged = True
+            elif m in PART2_MODELS and i.role == "development" and c.budget in DELTAW_BUDGETS:
+                tot["delta_w (NAS)"] += SELECTED_RUNS * p
+                staged = True
+            if staged:
+                stage_max = max(stage_max, len(row["lr_mults"]) * p)
+    return tot, stage_max
 
 
 def costs(ds: dict, cluster: str = "markov2") -> dict:
@@ -98,18 +96,19 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--datasets-csv", required=True)
     ap.add_argument("--json", default="")
+    ap.add_argument("--usd-per-gpu-h", type=float, default=0.62, help="Denali spot.p rate (lead 12-16)")
     a = ap.parse_args()
     ds = datasets(a.datasets_csv)
-    s_all = storage(ds)
+    s_all, stage_max = storage(ds)
     tb = 1e12
     print(f"datasets: {len(ds)} ({sum(i.role == 'development' for i in ds.values())} dev, "
-          f"{sum(i.role == 'holdout' for i in ds.values())} hold-out; assumed: {sorted(set(ASSUMED) - set(cm.load_datasets(a.datasets_csv)))})")
+          f"{sum(i.role == 'holdout' for i in ds.values())} hold-out) from {a.datasets_csv}")
     print("\n| item | bytes | TB |\n|---|---|---|")
     for k, v in s_all.items():
         print(f"| {k} | {v:,.0f} | {v / tb:.3f} |")
-    no14 = sum(v for k, v in s_all.items() if k != "d14")
-    print(f"| **total, D14 off** | {no14:,.0f} | **{no14 / tb:.3f}** |")
-    print(f"| **total, D14 on** | {no14 + s_all['d14']:,.0f} | **{(no14 + s_all['d14']) / tb:.3f}** |")
+    tot = sum(s_all.values())
+    print(f"| **total NAS (M10, D14 off)** | {tot:,.0f} | **{tot / tb:.3f}** |")
+    print(f"| node-local staging, largest cell | {stage_max:,.0f} | {stage_max / tb:.3f} |")
     c = costs(ds)
     print("\n| model | cells | expected GPU-h (A5000) | of which hold-out | ZS GPU-h | worst-case GPU-h |\n|---|---|---|---|---|---|")
     for m, v in sorted(c.items(), key=lambda kv: -kv[1]["expected_h"]):
@@ -118,8 +117,28 @@ def main():
     tw = sum(v["worst_h"] + v["zs_h"] for v in c.values())
     print(f"| **total** | {sum(v['cells'] for v in c.values())} | **{te:,.0f}** (incl. ZS) | "
           f"{sum(v['holdout_h'] for v in c.values()):,.0f} | {sum(v['zs_h'] for v in c.values()):,.0f} | {tw:,.0f} |")
+    usd = a.usd_per_gpu_h
+    from pathlib import Path
+
+    from tsfm_adapt.runner.submit import DEFAULT_PACK, PACK_SLOWDOWN, model_max_pack
+    mp = model_max_pack(list(MARKOV2_MODELS), Path(__file__).resolve().parents[2] / "configs" / "protocol_microbatch.yaml")
+    kk = {m: min(DEFAULT_PACK["markov2"], mp.get(m, DEFAULT_PACK["markov2"])) for m in MARKOV2_MODELS}
+    mk = {m: v for m, v in c.items() if m in MARKOV2_MODELS}
+    dn = {m: v for m, v in c.items() if m not in MARKOV2_MODELS}
+    g = {m: PACK_SLOWDOWN[kk[m]] / kk[m] for m in mk}
+    me = sum(v["expected_h"] + v["zs_h"] for v in mk.values())
+    mg = sum((v["expected_h"] + v["zs_h"]) * g[m] for m, v in mk.items())
+    mw = sum((v["worst_h"] + v["zs_h"]) * g[m] for m, v in mk.items())
+    de = sum(v["expected_h"] + v["zs_h"] for v in dn.values())
+    dw = sum(v["worst_h"] + v["zs_h"] for v in dn.values())
+    print(f"\nmarkov-2 ({len(mk)} models, packed k = {kk}; slowdown {PACK_SLOWDOWN}): {me:,.0f} task GPU-h expected "
+          f"-> {mg:,.0f} GPU-h ({mg / 8 / 24:,.1f} days on 8 GPUs, {mg / 4 / 24:,.1f} on 4); worst {mw:,.0f} GPU-h")
+    if usd:
+        print(f"Denali ({len(dn)} models, k = 1) at ${usd:.2f}/GPU-h, A5000-equivalent hours (Pro 6000 speed not yet "
+              f"measured, so an upper bound): expected {de:,.0f} GPU-h ≈ ${de * usd:,.0f}, worst {dw:,.0f} ≈ ${dw * usd:,.0f}")
     if a.json:
-        json.dump({"storage_bytes": s_all, "costs": c}, open(a.json, "w"), indent=1)
+        json.dump({"storage_bytes": s_all, "staging_max_cell_bytes": stage_max, "costs": c,
+                   "usd_per_gpu_h": usd}, open(a.json, "w"), indent=1)
 
 
 if __name__ == "__main__":

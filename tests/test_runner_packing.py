@@ -33,7 +33,9 @@ def test_elements_and_sbatch_line():
     assert sm.elements({**sub, "pack": 1}, [0, 5]) == [0, 5]
     line = sm.sbatch_line(sub, Path("/nas"), load_settings("markov2").values, [4, 5])  # both in element 1
     assert "--array=1%4" in line and "TSFM_PACK=3" in line
-    assert "--cpus-per-task=12" in line and "--mem=72G" in line and "--gres=gpu:1" in line
+    assert "--cpus-per-task=8" in line and "--mem=48G" in line and "--gres=gpu:1" in line
+    line4 = sm.sbatch_line({**sub, "pack": 4}, Path("/nas"), load_settings("markov2").values, [4])
+    assert "--cpus-per-task=8" in line4 and "--mem=56G" in line4
     line1 = sm.sbatch_line({**sub, "pack": 1}, Path("/nas"), load_settings("markov2").values, [4, 5])
     assert "--array=4-5%4" in line1 and "--cpus-per-task=8" in line1 and "--mem=48G" in line1
 
@@ -127,3 +129,64 @@ def test_cluster_defaults_hf_hub_cache_and_price():
         assert s.hf_hub_cache == s.hf_home
     assert float(load_settings("denali", environ={"USER": "u"}).get("TSFM_USD_PER_GPU_H")) == 0.62
     assert load_settings("markov2", environ={"USER": "u"}).get("TSFM_USD_PER_GPU_H") is None
+
+
+def test_markov2_partition_split_datalab_cap_and_low():
+    v = load_settings("markov2").values
+    sub = {**_sub(pack=4, n=40), "throttle": 8, "low_throttle": 4}
+    parts = sm.split_partitions(sub, v, list(range(10)))
+    assert [(p, e, t) for p, e, t in parts] == [("datalab.p", [0, 1, 2, 3, 4], 4), ("low.p", [5, 6, 7, 8, 9], 4)]
+    lines = sm.sbatch_lines(sub, Path("/nas"), v, list(range(40))).splitlines()
+    assert len(lines) == 2 and "--partition=datalab.p" in lines[0] and "--array=0-4%4" in lines[0]
+    assert "--partition=low.p" in lines[1] and "--array=5-9%4" in lines[1] and "--requeue" in lines[1]
+    assert all("| tee -a /nas/jobs/p/jobids.txt" in ln for ln in lines)
+    # resubmit of a few elements fits datalab.p alone; a named partition gives one line
+    assert len(sm.sbatch_lines(sub, Path("/nas"), v, [0, 9]).splitlines()) == 1
+    one = sm.sbatch_lines(sub, Path("/nas"), v, list(range(40)), partition="low.p")
+    assert one.count("sbatch --parsable") == 1 and "--partition=low.p" in one
+    # Denali: one line, its own throttle
+    dsub = {**_sub(pack=1), "cluster": "denali", "throttle": 8}
+    assert len(sm.split_partitions(dsub, load_settings("denali").values, [0, 1, 2])) == 1
+
+
+def test_pack_defaults():
+    assert sm.DEFAULT_PACK == {"markov2": 4, "denali": 1} and sm.PACK_SLOWDOWN[4] == 2.5
+    assert sm.PACK_CLUSTERS == {"markov2"}
+
+
+def test_fp32_followup_cells_from_records_and_markers(tmp_path):
+    from types import SimpleNamespace
+
+    from tsfm_adapt.contracts import sidecar as sc
+    from tsfm_adapt.contracts.runspec import CellSpec
+    ds = _ds()
+    d0 = sorted(ds)[0]
+    cells = bd.build_cells(["chronos2-28m"], {d0: ds[d0]}, ["head", "lora"])
+    tasks = bd.pack(cells, {d0: ds[d0]}, "markov2", 23 * 3600)
+    nas = SimpleNamespace(jobs=tmp_path / "jobs", results=tmp_path / "results", root=tmp_path)
+    bd.write_submission(nas.jobs, "s", cluster="markov2", tasks=tasks, release="r" * 40, image="i.sif",
+                        image_sha256="x", time_limit_s=23 * 3600, throttle=4, usd_per_gpu_h=None)
+    sub, _ = bd.read_submission(nas.jobs, "s")
+    assert sm.followup_cells(nas, sub) == {}
+    lora = [c for c in cells if c.method == "lora"]
+    # the executor marked the lora triple but was killed before writing its follow-up record
+    sc.mark_fp32(nas.results, "chronos2-28m", d0, "lora", "rid", [c.budget for c in lora])
+    got = sm.followup_cells(nas, sub)
+    assert {c.cell_id for c in got.values()} == {c.as_fp32().cell_id for c in lora}
+    assert all(c.precision == "fp32" and c.method == "lora" for c in got.values())
+    # an executor record for the same cell does not duplicate it
+    f = lora[0].as_fp32()
+    (nas.jobs / "s" / "followups" / f"{f.cell_id}.json").write_text(json.dumps({"cell": f.to_dict()}))
+    assert len(sm.followup_cells(nas, sub)) == len(lora)
+    assert isinstance(next(iter(got.values())), CellSpec)
+
+
+def test_model_max_pack_from_microbatch_yaml(tmp_path):
+    y = tmp_path / "mb.yaml"
+    y.write_text("train_micro_batch: 32\neval_batch:\n  a: {bf16: 512, fp32: 256, max_pack: 4}\n"
+                 "  b: {bf16: 64, fp32: 32, max_pack: 2}\n  flowstate-r1.1: {bf16: 32, fp32: 32, max_pack: 1}\n")
+    assert sm.model_max_pack(["a", "b", "c"], y) == {"a": 4, "b": 2}
+    assert sm.model_max_pack(["a"], tmp_path / "missing.yaml") == {}
+    if (ROOT / "configs" / "protocol_microbatch.yaml").exists():  # the frozen file parses and covers markov-2
+        got = sm.model_max_pack(["chronos2-28m", "toto2-313m"], ROOT / "configs" / "protocol_microbatch.yaml")
+        assert set(got) == {"chronos2-28m", "toto2-313m"} and all(1 <= v <= 4 for v in got.values())

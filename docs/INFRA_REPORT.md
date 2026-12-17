@@ -66,27 +66,8 @@ Tests: 85 passed (39 in runner and monitor, the rest are the lead's contract tes
    - Uses `runner/costmodel.py` (step p90 from inventory §6.1, steps from §6.2, measured inference).
    - `runner/tables/inference_a5000.jsonl` has s/window for all 19 models × C{512,2048} × H{12,60} (low.p job 43850).
 
-## Storage (A7): 31 datasets, 4 of them assumed (mit_bih, sleep_edf, tennessee_eastman, ppg_dalia)
-| item | TB | note |
-|---|---|---|
-| forecasts (ft_effect) | 0.161 | |
-| ZS + ZS_L1 + sampled idx | 0.050 | |
-| adapters (head/lora) | 0.251 | timesfm25 alone 0.081 |
-| ΔW (head/full, all 5 runs of a cell) | 0.506 | timestral-209m 0.214, -123m 0.126 |
-| D14 (matched, 4096, steps 25..1600) | 0.580 | |
-| records | 0.003 | |
-| **total, D14 off** | **0.971** | target 0.8 |
-| **total, D14 on** | **1.550** | |
-| total, D14 off, ΔW at the selected LR only (3 of 5 runs) | **0.768** | superseded: Coen is arranging 1 TB |
-
-## Cost (A7): A5000 GPU-h, expected / worst case; Denali speed factor 1 until C5
-flowstate 372/1036 · tirex2 321/1395 · timesfm3 243/1020 · kairos 160 · chronos3-156m 146 · timesfm25 103 · timestral-209m 89 · toto2-313m 80 · timestral-123m 74 · chronos3-46m 69 · chronos2-synth 66 · chronos2-120m 66 · chronos3-25m 62 · timestral-28m 61 · moirai2 60 · timestral-5m 59 · toto2-22m 50 · toto2-4m 43 · chronos2-28m 40.
-
-- **Total: 2,203 GPU-h expected** (41 of them ZS), plus 155 for the hold-out. Worst case 7,436. That is 6,042 cells.
-- In $ at **$0.62/GPU-h** (spot.p): ≈ $1,370 expected if everything ran on Denali at A5000 speed. The Chronos-2
-  and Toto-2 share (~345 GPU-h) runs on markov-2, packed. Both the monitor and `submit make` default to
-  `TSFM_USD_PER_GPU_H` from `configs/cluster/denali.env`.
-- Largest worst-case single cells (full, 32768): tirex2 14.3 h and FlowState 8.2 h. So the grid needs `--time` of 21–23 h, which is within the 24 h cap.
+## Storage and cost (A7)
+Superseded by the M10 rerun with the real datasets.csv: see `docs/INFRA_M10_REPORT.md`.
 
 ## Needs Denali (you submit by hand)
 - **C2 env check** (1 GPU, ≤ 30 min). Paste this on denali-submit:

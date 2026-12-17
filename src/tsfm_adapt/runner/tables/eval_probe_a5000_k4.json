@@ -1,0 +1,307 @@
+{
+ "host": "markov-2.ics.uci.edu",
+ "gpu": "NVIDIA RTX A5000",
+ "gpu_total_gb": 25.285623808,
+ "C": 2048,
+ "H": 60,
+ "train_micro_batch": 32,
+ "pack": 4,
+ "torch": "2.15.0+cu132",
+ "utc": "2026-12-17T07:31:43Z",
+ "rows": [
+  {
+   "model": "chronos2-28m",
+   "probed_as": "chronos2-28m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 1.264715776,
+   "resident_gb": 0.337062912,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024
+   ],
+   "eval_peak_gb": {
+    "32": 0.473667584,
+    "64": 0.556176896,
+    "128": 0.720274944,
+    "256": 1.051241984,
+    "512": 1.742831104,
+    "1024": 3.22470656
+   },
+   "max_ok": 1024,
+   "wall_s": 18.9
+  },
+  {
+   "model": "chronos2-28m",
+   "probed_as": "chronos2-28m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 1.738034688,
+   "resident_gb": 0.337112064,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "eval_peak_gb": {
+    "32": 0.453989376,
+    "64": 0.568805888,
+    "128": 0.810359296,
+    "256": 1.29002752,
+    "512": 2.317914624
+   },
+   "max_ok": 512,
+   "wall_s": 4.4
+  },
+  {
+   "model": "chronos2-120m",
+   "probed_as": "chronos2-120m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 3.898860544,
+   "resident_gb": 1.454189568,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "eval_peak_gb": {
+    "32": 1.86238976,
+    "64": 1.979190784,
+    "128": 2.220023296,
+    "256": 2.710005248,
+    "512": 3.71564288
+   },
+   "max_ok": 512,
+   "wall_s": 3.9
+  },
+  {
+   "model": "chronos2-120m",
+   "probed_as": "chronos2-120m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 5.167590912,
+   "resident_gb": 1.464675328,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "eval_peak_gb": {
+    "32": 1.637061632,
+    "64": 1.811057152,
+    "128": 2.162121216,
+    "256": 2.875294208,
+    "512": 4.353020416
+   },
+   "max_ok": 512,
+   "wall_s": 8.2
+  },
+  {
+   "model": "chronos2-synth",
+   "probed_as": "chronos2-120m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 3.899106304,
+   "resident_gb": 1.45718784,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "eval_peak_gb": {
+    "32": 1.865306112,
+    "64": 1.98068992,
+    "128": 2.221915648,
+    "256": 2.712864256,
+    "512": 3.718952448
+   },
+   "max_ok": 512,
+   "wall_s": 3.7
+  },
+  {
+   "model": "chronos2-synth",
+   "probed_as": "chronos2-120m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 5.168090624,
+   "resident_gb": 1.464675328,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512
+   ],
+   "eval_peak_gb": {
+    "32": 1.637356544,
+    "64": 1.811057152,
+    "128": 2.162121216,
+    "256": 2.87608064,
+    "512": 4.353806848
+   },
+   "max_ok": 512,
+   "wall_s": 8.2
+  },
+  {
+   "model": "toto2-4m",
+   "probed_as": "toto2-4m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 0.440055808,
+   "resident_gb": 0.063899648,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048,
+    4096
+   ],
+   "eval_peak_gb": {
+    "32": 0.095992832,
+    "64": 0.118830592,
+    "128": 0.161536512,
+    "256": 0.253430272,
+    "512": 0.444740096,
+    "1024": 0.824551936,
+    "2048": 1.581533696,
+    "4096": 3.0960768
+   },
+   "max_ok": 4096,
+   "wall_s": 6.9
+  },
+  {
+   "model": "toto2-4m",
+   "probed_as": "toto2-4m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 0.40578304,
+   "resident_gb": 0.063594496,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048
+   ],
+   "eval_peak_gb": {
+    "32": 0.116134912,
+    "64": 0.157432832,
+    "128": 0.24404224,
+    "256": 0.42390784,
+    "512": 0.78687488,
+    "1024": 1.504567808,
+    "2048": 2.944328192
+   },
+   "max_ok": 2048,
+   "wall_s": 3.7
+  },
+  {
+   "model": "toto2-22m",
+   "probed_as": "toto2-22m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 1.09257728,
+   "resident_gb": 0.28877824,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024,
+    2048
+   ],
+   "eval_peak_gb": {
+    "32": 0.34634752,
+    "64": 0.386719232,
+    "128": 0.47097088,
+    "256": 0.646721024,
+    "512": 1.00515072,
+    "1024": 1.716525568,
+    "2048": 3.1420032
+   },
+   "max_ok": 2048,
+   "wall_s": 4.1
+  },
+  {
+   "model": "toto2-22m",
+   "probed_as": "toto2-22m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": true,
+   "train_peak_gb": 1.166875136,
+   "resident_gb": 0.292031488,
+   "eval_ok": [
+    32,
+    64,
+    128,
+    256,
+    512,
+    1024
+   ],
+   "eval_peak_gb": {
+    "32": 0.386183168,
+    "64": 0.465394688,
+    "128": 0.639919616,
+    "256": 0.989167104,
+    "512": 1.682075136,
+    "1024": 3.068399104
+   },
+   "max_ok": 1024,
+   "wall_s": 4.3
+  },
+  {
+   "model": "toto2-313m",
+   "probed_as": "toto2-313m",
+   "precision": "bf16",
+   "memory_fraction": 0.25,
+   "train_ok": false,
+   "train_peak_gb": 4.99283456,
+   "resident_gb": 4.808062976,
+   "eval_ok": [],
+   "eval_peak_gb": {},
+   "max_ok": null,
+   "wall_s": 3.0
+  },
+  {
+   "model": "toto2-313m",
+   "probed_as": "toto2-313m",
+   "precision": "fp32",
+   "memory_fraction": 0.25,
+   "train_ok": false,
+   "train_peak_gb": 5.769324544,
+   "resident_gb": 1.363103232,
+   "eval_ok": [],
+   "eval_peak_gb": {},
+   "max_ok": null,
+   "wall_s": 2.7
+  }
+ ]
+}

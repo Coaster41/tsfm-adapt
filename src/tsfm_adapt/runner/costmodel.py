@@ -96,8 +96,10 @@ class DatasetInfo:
     budgets: tuple[int, ...]
 
     @property
-    def n_l1(self) -> int:  # union of the three main seeds' draws (<= 3 x min(32768, pool), <= pool)
-        return min(self.n_pool, len(MAIN_SEEDS) * min(32768, self.n_pool))
+    def n_l1(self) -> int:
+        """L1 ZS rows (M10): union of the seeds 0-2 draws at the dataset's largest run budget (<= pool)."""
+        b = max(self.budgets) if self.budgets else 32768
+        return min(self.n_pool, len(MAIN_SEEDS) * min(b, self.n_pool))
 
 
 def load_datasets(path: Path) -> dict[str, DatasetInfo]:
