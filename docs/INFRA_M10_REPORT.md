@@ -22,23 +22,19 @@ Merged `main` (M10, schema 2) without conflicts. No test metrics read. GPUs: low
 | toto2-22m | 1024 / 512 | 4 | 1.1 / 1.2 GB |
 | **toto2-313m** | 1024 / 512 | **2** | 6.4 / 9.2 GB: **a full-FT step runs out of memory at k = 4** (6 GB share) |
 
-   - Training micro-batch is 32 everywhere. FlowState's eval batch is 32.
+   - Training micro-batch 32 everywhere; FlowState eval batch 32. Random data (memory depends only on shapes).
    - \*chronos2-synth was probed as chronos2-120m (same architecture; its adapter is only on train's branch).
-   - The probe uses random data: memory depends only on shapes.
 4. **A7 rerun** (`scripts/slurm/a7_tables.py`, real `data/datasets.csv`: 25 development + 6 hold-out, M10 rules; JSON in `runner/tables/a7_m10.json`; probe JSONs in `runner/tables/eval_probe_a5000_k{4,2,1}.json`).
    - NAS total is **0.625 TB** (was 0.97): ΔW 0.290, adapters 0.137, forecasts with scales 0.153, L1 ZS 0.036, the rest 0.009.
-   - Node-local staging peaks at 2.5 GB per cell.
-   - Cost is 2,149 GPU-h expected (A5000-equivalent, ZS included), 7,252 worst case.
+   - Node-local staging peaks at 2.5 GB per cell. Cost is 2,149 GPU-h expected (A5000-equivalent, ZS included), 7,252 worst case.
    - markov-2 (6 models, k = 4, toto2-313m k = 2): 349 task GPU-h becomes ≈ 224 GPU-h. That is 1.2 days on 8 GPUs or 2.3 days on 4 (worst 588 GPU-h).
    - Denali (13 models): 1,801 GPU-h ≈ **$1,116** at $0.62 (worst $3,935). This is in A5000 hours, so an upper bound until the Pro 6000 is measured.
 5. **sbatch on markov-2.** By default `make`, `resubmit` and `followup` print two lines:
    - a datalab.p line throttled to `TSFM_MAX_GPUS_DATALAB` (4);
    - a low.p line (preemptible, `--requeue`) with the remaining elements, in proportion to the throttles (low.p default 4).
-   - `--partition X` gives a single line; `--low-throttle 0` means datalab.p only.
-   - A dry run against the local stand-in NAS printed the expected lines.
+   - `--partition X` gives one line; `--low-throttle 0` = datalab.p only. A dry run on the stand-in NAS printed the expected lines.
 
 **Open / for others**
 - train: read `configs/protocol_microbatch.yaml` (`eval_batch[model][precision]`). Note that toto2-313m must not run at k = 4.
 - lead: copy the probe's figures into the freeze tag; Denali models get probed on the Pro 6000 after C2/C5.
-- Release: cut after the merges. The C2 line in INFRA_REPORT still points at `9c39837`, which is fine for the env check.
-- My scratch: `/scratch/ctadler/tsfm-local/eval_probe` (probe JSONs and compile caches) and `fakenas`.
+- Release: cut after the merges (the C2 line still points at `9c39837`, fine for the env check). My scratch: `/scratch/ctadler/tsfm-local/eval_probe` (probe JSONs and compile caches) and `fakenas`.
