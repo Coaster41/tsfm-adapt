@@ -59,3 +59,9 @@ pre-grid throughput and will correct itself.
 the probe's 6.4/9.2 GB peaks were too low. The k = 2 chains (43951, 43953–55, 43960–63, 43967, 43969) are cancelled and the
 work is resubmitted at k = 1 (`m2t313k1-*`: datalab 43978–43982, low 43983–43987); frozen batch config unchanged. Total now about
 323 GPU-h expected. The b4096 elements stuck on low.p (8–12) were moved to datalab.p as 43975; 43948 waits on 43947 and 43975.
+
+**Update 12-17 09:20, low.p.** No low.p element started all day: markov-2 is in both partitions and datalab.p (tier 100)
+gets every freed GPU first, so low.p waits as long as any datalab.p job is pending. All remaining low.p elements were cancelled
+and resubmitted on datalab.p in budget order. Chains: k=4: 43948 → 44048 → 43949 → 44049 → 43950 → 44050 → 43966 → 44051 (%3);
+toto2-313m: 43978 → 44052 → 43979 → 44053 → 43980 → 44054 → 43981 → 44055 → 43982 → 44056 (%1). A lead-session watcher
+releases each next array early, using only the slots the current array's tail leaves free, so datalab.p stays ≤ 4.
