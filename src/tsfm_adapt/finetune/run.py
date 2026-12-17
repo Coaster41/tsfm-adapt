@@ -1,10 +1,13 @@
 """One run, end to end (F2-F6): resolved config -> skip if DONE -> attempt -> train (fp32 restart once)
--> forecasts on the test sample -> adapter / ΔW / D14 checkpoints -> run record -> DONE -> publish.
+-> forecasts on the test sample -> run record -> DONE -> publish; adapter / ΔW staged on node-local
+disk (``contracts.sidecar``, M10) and moved to the NAS by the cell executor after LR selection.
 
 Also the two zero-shot run kinds (CONTRACTS §3-§4):
 * ``zs``    once per (model, dataset, precision): step-0 validation loss, forecasts ``<group>__zs``;
 * ``zs_l1`` once per (model, dataset): forecasts ``draws__zs`` on the union of the main seeds' draws
-  (``frozen_windows.zs_l1_ids``), the 9 common decile levels, float16.
+  (``FrozenDataset.zs_l1_ids``), the 9 common decile levels.
+
+Forecasts (M10): float16 q / s_w plus float32 s_w per window (``contracts.outputs.write_forecast``).
 
 Nothing here reads a test target: test windows are forecast from their contexts only.
 """
@@ -31,18 +34,19 @@ import torch  # noqa: E402
 
 from tsfm_adapt.contracts import SCHEMA_VERSION
 from tsfm_adapt.contracts import outputs as out
+from tsfm_adapt.contracts import sidecar as sc
 from tsfm_adapt.contracts import seeding as sk
 from tsfm_adapt.contracts import status as st
 from tsfm_adapt.contracts.hashing import config_hash, sha256_file
 from tsfm_adapt.contracts.runspec import BATCH_SIZE, ZS, RunSpec
 from tsfm_adapt.contracts.tables import FrozenDataset
 from tsfm_adapt.finetune import protocol as P
-from tsfm_adapt.finetune.frozen_windows import KeyedSampler, WindowSource, ids_sha256, zs_l1_ids
+from tsfm_adapt.finetune.frozen_windows import KeyedSampler, WindowSource, ids_sha256
 from tsfm_adapt.finetune.heartbeat import Heartbeat
 from tsfm_adapt.finetune.loop import _collapse
 from tsfm_adapt.finetune.methods import apply_method
 from tsfm_adapt.finetune.runloop import LoopResult, predict, setup_determinism, train_loop, val_loss
-from tsfm_adapt.settings import REPO_ROOT
+from tsfm_adapt.settings import REPO_ROOT, get_settings
 
 
 # ---------------------------------------------------------------------------------------- context
@@ -59,7 +63,7 @@ class ExecContext:
     code_hash: str = ""
     image_hash: str = ""
     packed: bool = False
-    save_d14: bool = False                 # D14 intermediate checkpoints (off until infra's A7 table)
+    local_root: Path | None = None         # node-local staging for ΔW/adapters (M10); None = LOCAL_SCRATCH
     schedule_override: dict | None = None  # tests / smoke only (enters the config hash)
     heartbeat: Heartbeat = field(default_factory=Heartbeat.null)
     claim_attempts: bool = True            # status/attempts/<run_id>/attempt-k (needs status_root)
@@ -67,6 +71,7 @@ class ExecContext:
 
     def __post_init__(self):
         self.results_root = Path(self.results_root)
+        self.local_root = Path(self.local_root) if self.local_root else get_settings().local_scratch
         if not self.code_hash:
             self.code_hash = current_code_hash()
 
@@ -109,23 +114,43 @@ def open_dataset(ctx: ExecContext, dataset: str) -> FrozenDataset:
 
 # --------------------------------------------------------------------------------------- model bits
 _FLOWSTATE_DOMAIN = {"retail": "Sales", "transport": "Transport", "health": "Healthcare"}
-_FREQ_ALIASES = {"h": "H", "min": "T", "s": "S", "d": "D", "b": "D", "w": "W", "m": "M", "me": "M", "ms": "M",
+_FREQ_ALIASES = {"h": "H", "min": "T", "s": "S", "d": "D", "w": "W", "m": "M", "me": "M", "ms": "M",
                  "q": "Q", "qe": "Q", "y": "A", "ye": "A"}
+TASKS_FILE = REPO_ROOT / "configs" / "protocol_tasks.yaml"
 
 
-def task_kwargs(fd: FrozenDataset) -> dict:
-    """``set_task`` arguments (only FlowState uses them): GIFT-style freq and domain, or an explicit
-    scale factor from ``configs/protocol_tasks.yaml`` (physiological / unusual frequencies)."""
+def _tasks_cfg() -> dict:
     import yaml
 
-    f = REPO_ROOT / "configs" / "protocol_tasks.yaml"
-    over = (yaml.safe_load(f.read_text()) or {}).get(fd.dataset_id, {}) if f.exists() else {}
-    m = re.fullmatch(r"(\d*)([A-Za-z]+)(-.*)?", str(fd.row.get("freq", "")))
-    freq = str(fd.row.get("freq", ""))
+    return (yaml.safe_load(TASKS_FILE.read_text()) or {}) if TASKS_FILE.exists() else {}
+
+
+def task_kwargs(row: dict) -> dict:
+    """``set_task`` arguments (only FlowState uses them) for a datasets.csv row. GIFT-style freq and
+    domain (``get_fixed_factor``), except the frequencies it does not cover, which get an explicit
+    scale factor from ``configs/protocol_tasks.yaml`` (M10: the pilot's rule BASE_SEASON / samples
+    per natural cycle; 60 Hz ``S`` = 24/60 as for the pilot's ECG, and the same rule for ``3T`` and
+    ``B``); a per-dataset entry there overrides everything."""
+    t = _tasks_cfg()
+    did = row.get("dataset_id", "")
+    if did in (t.get("datasets") or {}):
+        return dict(t["datasets"][did])
+    raw = str(row.get("freq", ""))
+    m = re.fullmatch(r"(\d*)([A-Za-z]+)(-.*)?", raw)
+    freq = raw
     if m:
         unit = _FREQ_ALIASES.get(m.group(2).lower(), m.group(2))
         freq = f"{m.group(1)}{unit}{m.group(3) or ''}"
-    return {"freq": freq, "domain": _FLOWSTATE_DOMAIN.get(str(fd.row.get("domain", ""))), **over}
+    domain = _FLOWSTATE_DOMAIN.get(str(row.get("domain", "")))
+    rule = (t.get("freq_scale_factor") or {}).get(raw)
+    if rule is not None:
+        if isinstance(rule, dict):  # keyed by the sampling rate in source_config (e.g. '60 Hz')
+            hz = re.search(r"(\d+(?:\.\d+)?)\s*Hz", str(row.get("source_config", "")))
+            if not hz or hz.group(1) not in {str(k) for k in rule}:
+                raise KeyError(f"{did}: freq {raw} needs a sampling rate in {sorted(rule)} (source_config)")
+            rule = {str(k): v for k, v in rule.items()}[hz.group(1)]
+        return {"freq": freq, "domain": domain, "scale_factor": float(rule)}
+    return {"freq": freq, "domain": domain}
 
 
 def model_revision(adapter) -> str:
@@ -160,7 +185,7 @@ def load(model: str, device: str, fd: FrozenDataset, C: int):
     from tsfm_adapt.models import load_adapter
 
     a = load_adapter(model, device, context_length=C, horizon=fd.H)
-    a.set_task(**task_kwargs(fd))
+    a.set_task(**task_kwargs(fd.row))
     return a
 
 
@@ -185,12 +210,11 @@ def resolve(spec: RunSpec, fd: FrozenDataset, ctx: ExecContext, adapter_cls) -> 
         "schema_version": SCHEMA_VERSION,
     }
     if spec.method == ZS:
-        mb, eb = P.micro_batch(spec.model, "zs", C)
-        cfg["eval_batch"] = eb
+        cfg["eval_batch"] = P.eval_batch(spec.model, C)
         cfg["levels"] = "zs_l1_deciles" if spec.role == "zs_l1" else "model"
         return cfg
     sched = P.Schedule.for_budget(spec.budget, ctx.schedule_override)
-    mb, eb = P.micro_batch(spec.model, spec.method, C)
+    mb, eb = P.micro_batch(spec.model, spec.method, C), P.eval_batch(spec.model, C)
     cfg.update({
         "budget": {"nominal": spec.budget, "b_eff": fd.b_eff(spec.budget)},
         "schedule": sched.__dict__ | {"early_evals": list(sched.early_evals)},
@@ -200,9 +224,7 @@ def resolve(spec: RunSpec, fd: FrozenDataset, ctx: ExecContext, adapter_cls) -> 
         "lora": {"r": P.LORA_RANK, "alpha": P.LORA_ALPHA} if spec.method == "lora" else None,
         "divergence": {"factor": P.DIVERGE_FACTOR, "consecutive": P.DIVERGE_CONSECUTIVE, "fp32_restart": True},
         "sampler": "with replacement from train_ids(seed, budget), key train",
-        "outputs": {"delta_w": P.wants_delta_w(spec.model, spec.budget, fd.row["role"]),
-                    "adapter": spec.method in ("head", "lora"),
-                    "d14": P.wants_d14(spec.model, spec.budget, ctx.save_d14)},
+        "sidecar": [a for a in sc.AREAS if sc.wants(a, spec, fd.row["role"])],  # M10, staged locally
     })
     return cfg
 
@@ -220,7 +242,7 @@ def _record_base(spec: RunSpec, cfg: dict, chash: str, ctx: ExecContext, fd: Fro
     r = {k: None for k in out.RECORD_REQUIRED}
     dev = torch.device(ctx.device)
     r.update({
-        "schema_version": SCHEMA_VERSION, "run_id": spec.run_id, "cell_id": spec.cell_id, "spec": spec.to_dict(),
+        "run_id": spec.run_id, "cell_id": spec.cell_id, "spec": spec.to_dict(),
         "config": cfg, "config_hash": chash, "code_hash": ctx.code_hash, "image_hash": ctx.image_hash,
         "frozen_sha256": cfg["dataset"]["frozen_manifest_sha256"], "precision": spec.precision,
         "fp32_fallback": False, "cluster": ctx.cluster, "host": socket.gethostname(),
@@ -253,33 +275,34 @@ def _write_forecasts(adapter, fd, src, ctx, spec, tmp, ckpt, bf16, eb, levels_id
 
 
 def _store(q: np.ndarray, group: str, ckpt: str, fd, ctx, spec, tmp, levels_idx=None):
-    arr = np.transpose(q, (0, 2, 1))  # [n, H, Q] -> [n, Q, H]
+    """q [n, H, Q] float32 in data units -> float16 q / s_w + float32 s_w (M10, CONTRACTS §4)."""
+    arr = np.ascontiguousarray(np.transpose(q, (0, 2, 1)), dtype=np.float32)  # [n, H, Q] -> [n, Q, H]
     if levels_idx is not None:
-        arr = arr[:, levels_idx]
-    a16 = arr.astype(np.float16)
-    n_overflow = int((~np.isfinite(a16) & np.isfinite(arr)).sum())
-    if n_overflow:
-        print(f"[warn] {spec.run_id} {group}__{ckpt}: {n_overflow} values overflow float16", flush=True)
+        arr = np.ascontiguousarray(arr[:, levels_idx])
+    n_nonfinite = int((~np.isfinite(arr)).sum())
     name = out.forecast_name(group, ckpt)
     root = out.sealed_root_for(fd.row["role"], group)
+    info = {"rows": len(arr), "nonfinite": n_nonfinite}
     if root is None:
-        h = out.write_forecast(tmp / "forecasts" / name, a16, a16.shape[1], a16.shape[2])
-        return {}, {f"forecasts/{name}": h}, {"file": f"forecasts/{name}", "rows": len(a16), "f16_overflow": n_overflow}
+        h = out.write_forecast(tmp / "forecasts" / name, arr, arr.shape[1], arr.shape[2])
+        return {}, {str(Path(k).relative_to(tmp)): v for k, v in h.items()}, {"file": f"forecasts/{name}", **info}
     p = out.sealed_forecast_dir(ctx.results_root, root, spec) / name
-    h = out.write_forecast(p, a16, a16.shape[1], a16.shape[2])
-    return {str(p): h}, {}, {"file": str(p), "rows": len(a16), "f16_overflow": n_overflow, "sealed": root}
+    h = out.write_forecast(p, arr, arr.shape[1], arr.shape[2])
+    return h, {}, {"file": str(p), **info, "sealed": root}
 
 
 def _save_tensors(path: Path, state: dict) -> None:
+    """Write a safetensors file atomically (temp + os.replace)."""
     from safetensors.torch import save_file
 
     path.parent.mkdir(parents=True, exist_ok=True)
-    save_file({k: v.contiguous() for k, v in state.items()}, str(path))
+    tmp = path.with_name(path.name + ".part")
+    save_file({k: v.detach().contiguous().cpu() for k, v in state.items()}, str(tmp))
+    os.replace(tmp, path)
 
 
 def _finish(spec, rec, tmp, final, sealed) -> str:
-    out.check_record(rec)
-    out.write_json(tmp / "record.json", rec)
+    rec = out.write_record(tmp / "record.json", rec)
     out.make_done(tmp, spec, rec, sealed)
     return out.publish(tmp, final)
 
@@ -344,11 +367,13 @@ def execute_run(spec: RunSpec, ctx: ExecContext) -> RunOutcome:
         return RunOutcome(spec.run_id, oc, rec)
     except Exception as e:  # noqa: BLE001
         traceback.print_exc()
+        import shutil
+
         t = locals().get("tmp")
         if t is not None and Path(t).exists():  # no partial temp dirs left behind (a retry starts from step 0)
-            import shutil
-
             shutil.rmtree(t, ignore_errors=True)
+        if locals().get("attempt") is not None:  # nor staged ΔW/adapters of an unpublished run
+            sc.discard_staged(ctx.local_root, spec)
         return RunOutcome(spec.run_id, "failed", None, f"{type(e).__name__}: {e}"[:1000])
     finally:
         if torch.cuda.is_available():
@@ -374,7 +399,7 @@ def _run_zs(spec, fd, cfg, ctx, tmp, rec) -> dict:
                    test_ids_sha256=ids_sha256(np.concatenate([d.index.to_numpy() for d in _test_sets(fd).values()]))
                    if _test_sets(fd) else None)
     else:  # zs_l1: union of the main seeds' draws, 9 decile levels
-        ids = zs_l1_ids(fd)
+        ids = fd.zs_l1_ids()
         lv = [list(np.round(a.quantile_levels, 6)).index(q) for q in P.ZS_L1_LEVELS]
         qs = []
         for i in range(0, len(ids), 4096):  # bounded host memory for C = 2048
@@ -406,18 +431,11 @@ def _train_once(spec, fd, cfg, ctx, precision: str, tmp: Path):
     vdf = fd.val_windows("valsub")
     vc, vy = src.frame(vdf)
     sched = P.Schedule.for_budget(spec.budget, ctx.schedule_override)
-    ckpt_dir = tmp / "ckpts"
-    d14 = cfg["outputs"]["d14"]
-
-    def on_ckpt(step, state):
-        _save_tensors(ckpt_dir / f"step{step}.safetensors", state)
-
     def hook(**kw):
         ctx.heartbeat.beat(**kw)
 
     res, base, ft = train_loop(a, sched, sampler, src, vc, vy, cfg["lr"], precision == "bf16", cfg["micro_batch"],
-                               cfg["eval_batch"], hook=hook, ckpt_steps=P.D14_STEPS if d14 else (),
-                               on_ckpt=on_ckpt if d14 else None)
+                               cfg["eval_batch"], hook=hook)
     return a, pc, res, base, ft, buffers0, src, train_ids, vdf, C
 
 
@@ -432,9 +450,6 @@ def _run_train(spec: RunSpec, fd, cfg, ctx, tmp: Path, rec: dict) -> dict:
         print(f"[fp32 fallback] {spec.run_id}: {res.reason}", flush=True)
         del a
         torch.cuda.empty_cache() if torch.cuda.is_available() else None
-        import shutil
-
-        shutil.rmtree(tmp / "ckpts", ignore_errors=True)
         precision, fallback = "fp32", True
         a, pc, res, base, ft, buffers0, src, train_ids, vdf, C = _train_once(spec, fd, cfg, ctx, precision, tmp)
     diverged = res.nonfinite or res.diverged
@@ -447,14 +462,17 @@ def _run_train(spec: RunSpec, fd, cfg, ctx, tmp: Path, rec: dict) -> dict:
     if not diverged and res.ft_effect_step:
         s, _, files = _write_forecasts(a, fd, src, ctx, spec, tmp, "ft_effect", bf16, cfg["eval_batch"])
         sealed.update(s)
-        # 'deployed' is either step 0 or the ft_effect checkpoint, so it never needs its own file (§5.3)
-    # F6: adapters (head / LoRA, all models), ΔW (Part 2 models, 4096/32768, development), buffer check
+        # no separate 'deployed' file (M10): deployed is step 0 or the ft_effect checkpoint
+    # F6 / M10: adapters (head / LoRA, all models) and ΔW (full FT, Part 2 models, 4096/32768,
+    # development) are staged on node-local disk; the cell executor publishes the selected LR's.
     buffers_changed = [n for n, b in a.module.named_buffers() if n in buffers0 and not torch.equal(b, buffers0[n])]
+    sc.discard_staged(ctx.local_root, spec)
+    staged = []
     if not diverged and res.ft_effect_step:
-        if cfg["outputs"]["adapter"]:
-            _save_tensors(tmp / "adapter.safetensors", ft)
-        if cfg["outputs"]["delta_w"] and spec.method != "lora":
-            _save_tensors(tmp / "delta_w.safetensors", {n: ft[n] - base[n] for n in ft})
+        for area in cfg["sidecar"]:
+            st_ = ft if area == "adapters" else {n: ft[n].float() - base[n].float() for n in ft}
+            _save_tensors(sc.staged_file(ctx.local_root, area, spec), st_)
+            staged.append(area)
     if res.sampled_idx is not None and len(res.sampled_idx):
         out.write_sampled_idx(tmp / "sampled_idx.npy", res.sampled_idx, BATCH_SIZE)
     total = pc.total
@@ -478,7 +496,7 @@ def _run_train(spec: RunSpec, fd, cfg, ctx, tmp: Path, rec: dict) -> dict:
         "train_compute_s": res.compute_s, "val_s": res.val_s, "peak_mem_mb": res.peak_mem_mb,
         "lr": cfg["lr"], "lr_mult": spec.lr_mult,
         "quantile_levels": list(a.quantile_levels), "forecast_files": files,
-        "buffers_changed": buffers_changed, "buffers_equal_base": not buffers_changed,
+        "buffers_changed": buffers_changed, "buffers_equal_base": not buffers_changed, "sidecar_staged": staged,
         "completed_utc": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
         "_sealed": sealed,
     })
@@ -488,3 +506,58 @@ def _run_train(spec: RunSpec, fd, cfg, ctx, tmp: Path, rec: dict) -> dict:
     rec["val_history"] = [[s, v if math.isfinite(v) else None] for s, v in rec["val_history"]]
     del a
     return rec
+
+
+# ------------------------------------------------------------------------- ΔW / adapter sidecars (M10)
+def publish_sidecars(spec: RunSpec, ctx: ExecContext, selected_lr: str) -> dict[str, str]:
+    """Publish a selected-LR training run's staged ΔW/adapter files to the NAS areas (§4a).
+
+    Returns {area: 'published' | 'duplicate_identical' | 'duplicate_mismatch' | 'already_published' |
+    'rerun_mismatch' | 'no_done'}. If the staged file is missing (the task restarted on another node
+    after the sweep), the run is rerun deterministically into a scratch results root, its outputs are
+    compared with the published DONE (as for a duplicate) and only the sidecar file is published."""
+    import shutil
+    import uuid
+    from dataclasses import replace
+
+    from tsfm_adapt.finetune.packing import _norm_done
+
+    fd, _, chash, final = _prepare(spec, ctx)
+    role = fd.row["role"]
+    areas = [a for a in sc.AREAS if sc.wants(a, spec, role)]
+    res: dict[str, str] = {}
+    todo = [a for a in areas if not sc.is_published(ctx.results_root, a, spec, chash, ctx.code_hash)]
+    res.update({a: "already_published" for a in areas if a not in todo})
+    if not todo:
+        sc.discard_staged(ctx.local_root, spec)
+        return res
+    if not out.is_finished(final, chash, ctx.code_hash):
+        return {**res, **{a: "no_done" for a in todo}}
+    done = json.loads((final / "DONE.json").read_text())
+    if done["status"] != "ok":
+        sc.discard_staged(ctx.local_root, spec)
+        return res
+    missing = [a for a in todo if not sc.staged_file(ctx.local_root, a, spec).exists()]
+    if missing:  # lost staging: deterministic rerun into a scratch root, outputs checked against DONE
+        scratch = ctx.local_root / "rerun" / f"{spec.run_id}-{uuid.uuid4().hex[:8]}"
+        try:
+            o = execute_run(spec, replace(ctx, results_root=scratch, claim_attempts=False,
+                                          heartbeat=Heartbeat.null()))
+            ok = o.outcome in ("done", "fp32_fallback") and o.record is not None
+            if ok:
+                again = json.loads((out.run_dir(scratch, spec) / "DONE.json").read_text())
+                ok = _norm_done(again, scratch) == _norm_done(done, ctx.results_root)
+            if not ok:
+                print(f"[alarm] {spec.run_id}: rerun for lost ΔW/adapter staging differs from the published run",
+                      flush=True)
+                sc.discard_staged(ctx.local_root, spec)
+                return {**res, **{a: "rerun_mismatch" for a in todo}}
+        finally:
+            shutil.rmtree(scratch, ignore_errors=True)
+    for a in todo:
+        res[a] = sc.publish_sidecar(ctx.local_root, ctx.results_root, a, spec, role, selected_lr, done,
+                                    ctx.cluster, ctx.job or "local", int(done.get("attempt") or 1))
+        if res[a] == "duplicate_mismatch":
+            print(f"[alarm] {spec.run_id}: {a} duplicate with different contents (kept as .dup-*)", flush=True)
+    sc.discard_staged(ctx.local_root, spec)
+    return res

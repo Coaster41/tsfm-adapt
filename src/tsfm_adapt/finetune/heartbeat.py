@@ -14,7 +14,6 @@ import socket
 import time
 from pathlib import Path
 
-from tsfm_adapt.contracts import SCHEMA_VERSION
 from tsfm_adapt.contracts import status as st
 
 
@@ -30,7 +29,7 @@ class Heartbeat:
         self.seq = 0
         self.writes = 0
         self.fields = {
-            "schema_version": SCHEMA_VERSION, "cluster": cluster, "host": socket.gethostname(), "job_key": st.job_key(e),
+            "cluster": cluster, "host": socket.gethostname(), "job_key": st.job_key(e),
             "slurm_job_id": e.get("SLURM_JOB_ID", ""), "array_task_id": e.get("SLURM_ARRAY_TASK_ID", ""),
             "restart_count": int(e.get("SLURM_RESTART_COUNT", 0) or 0), "submission": submission,
             "phase": "staging", "cell_id": None, "run_id": None, "step": 0, "step_cap": 0,

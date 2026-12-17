@@ -19,7 +19,8 @@ from tsfm_adapt.contracts import status as st
 from tsfm_adapt.contracts import tables as tb
 from tsfm_adapt.finetune import protocol as P
 from tsfm_adapt.finetune import selection as S
-from tsfm_adapt.finetune.frozen_windows import KeyedSampler, WindowSource, zs_l1_ids
+from tsfm_adapt.contracts import sidecar as sc
+from tsfm_adapt.finetune.frozen_windows import KeyedSampler, WindowSource
 from tsfm_adapt.finetune.heartbeat import Heartbeat
 from tsfm_adapt.models.base import ForecastAdapter
 
@@ -130,6 +131,7 @@ def env(tmp_path, monkeypatch):
     ToyAdapter.nan_in_bf16 = ToyAdapter.nan_always = ToyAdapter.drift_val = False
     ctx = run_mod.ExecContext(results_root=tmp_path / "results", device="cpu", status_root=tmp_path / "status",
                               nas_root=tmp_path / "nas", datasets_csv=csv, cluster="test", code_hash="g" * 40,
+                              local_root=tmp_path / "local",
                               schedule_override={"step_cap": 30, "patience": 2, "eval_every": 10})
     return ctx
 
@@ -152,7 +154,8 @@ def test_lr_and_precision_rules():
     assert all(P.lr_centre("chronos2-synth", m) > 0 for m in ("head", "lora", "full"))  # protocol_lr_extra.yaml
     assert P.cell_precision("flowstate-r1.1", "lora") == "fp32"
     assert P.cell_precision("kairos-23m", "full") == "fp32" and P.cell_precision("kairos-23m", "lora") == "bf16"
-    assert P.micro_batch("chronos2-28m", "full", 2048) == (32, 128)
+    assert P.micro_batch("chronos2-28m", "full", 2048) == 32  # M10: 32 everywhere
+    assert P.eval_batch("chronos2-28m", 2048) == 128 and P.eval_batch("flowstate-r1.1", 512) == 32
 
 
 def test_sampler_keyed_and_with_replacement(tmp_path):
@@ -176,7 +179,7 @@ def test_window_source_matches_loader(env):
     for i in range(4):
         np.testing.assert_array_equal(ctx[i], fd.context(s[i], t[i]))
         np.testing.assert_array_equal(y[i], fd.target(s[i], t[i]))
-    ids = zs_l1_ids(fd)
+    ids = fd.zs_l1_ids()
     assert (np.diff(ids) > 0).all() and len(ids) == 111  # largest run budget 512 -> b_eff 111 = whole pool
 
 
@@ -217,15 +220,22 @@ def test_cell_end_to_end(env):
     out.check_record(rec)
     assert rec["status"] == "ok" and rec["steps_run"] <= 30 and rec["ft_effect_step"] > 0
     assert [h[0] for h in rec["val_history"]][:4] == [0, 2, 5, 10]  # early evals at 64
-    f = np.load(d / "forecasts" / "test__ft_effect.npy")
-    assert f.dtype == np.float16 and f.shape == (6, 9, H)
+    z, s_w = out.load_forecast_scaled(d / "forecasts" / "test__ft_effect.npy")  # M10: q / s_w + s_w
+    assert z.dtype == np.float16 and z.shape == (6, 9, H) and s_w.dtype == np.float32 and s_w.shape == (6,)
+    assert float(np.abs(z).max()) <= 1.0
     sealed = env.results_root / "sealed" / "unseen_dev" / "forecasts" / "toy-1m" / "toy" / rid / "unseen__ft_effect.npy"
-    assert np.load(sealed).shape == (2, 9, H)
+    assert out.load_forecast(sealed).shape == (2, 9, H) and out.scale_path(sealed).exists()
     idx = np.load(d / "sampled_idx.npy")
     assert idx.dtype == np.int32 and idx.shape == (rec["steps_run"], 32)
-    assert (d / "adapter.safetensors").exists() and not (d / "delta_w.safetensors").exists()
+    assert not list(env.results_root.joinpath("runs").rglob("*.safetensors"))  # M10: never in run dirs
     done = out.read_done(d)
-    assert str(sealed) in done["sealed_outputs"] and "forecasts/test__ft_effect.npy" in done["outputs"]
+    assert str(sealed) in done["sealed_outputs"] and str(out.scale_path(sealed)) in done["sealed_outputs"]
+    assert {"forecasts/test__ft_effect.npy", "forecasts/test__ft_effect.scale.npy"} <= set(done["outputs"])
+    # adapters: selected LR seed 0 and seeds 1-2 on the NAS area, nothing else; staging emptied
+    pub = {m["run_id"] for m in sc.index(env.results_root, "adapters")}
+    want = {r.run_id for r in [*cell.sweep_runs(), *cell.seed_runs(res.selected_lr)] if r.lr_mult == res.selected_lr}
+    assert pub == want and len(pub) == 3 and not list(env.local_root.rglob("*.safetensors"))
+    assert not (env.results_root / "deltaw").exists()  # no head-only / LoRA ΔW
     # ZS and L1 ZS
     zd = out.run_dir(env.results_root, rs.zs_run("toy-1m", "toy"))
     assert np.load(zd / "forecasts" / "test__zs.npy").shape == (6, 9, H)
@@ -266,6 +276,13 @@ def test_fp32_fallback_at_seed0_stops_cell(env):
     rec = json.loads((out.run_dir(env.results_root, cell.sweep_runs()[0]) / "record.json").read_text())
     assert rec["fp32_fallback"] and rec["precision"] == "fp32" and rec["status"] == "ok"
     assert res.runs[cell.sweep_runs()[0].run_id] == "fp32_fallback"
+    # M10: the triple is marked superseded; bf16 training runs of it are superseded, ZS never
+    triples = sc.fp32_triples(env.results_root)
+    assert triples == {("toy-1m", "toy", "full")}
+    m = json.loads(sc.superseded_path(env.results_root, "toy-1m", "toy", "full").read_text())
+    assert m["trigger_run_id"] == cell.sweep_runs()[0].run_id and m["budgets_affected"] == [64, 512]
+    assert sc.is_superseded(cell.sweep_runs()[1], triples) and not sc.is_superseded(rs.zs_run("toy-1m", "toy"), triples)
+    assert not list(env.local_root.rglob("*.safetensors")) and not (env.results_root / "adapters").exists()
     # the fp32 cell completes (fp32 runs never see the bf16 NaN)
     res32 = execute_cell(cell.as_fp32(), env)
     assert res32.status == "complete"
@@ -319,19 +336,88 @@ def test_forced_fp32_pair_runs_as_fp32(env, monkeypatch):
 
 
 def test_delta_w_and_buffers(env, monkeypatch):
-    from tsfm_adapt.finetune.run import execute_run
-
-    monkeypatch.setattr(P, "PART2_MODELS", ("toy-1m",))
-    monkeypatch.setattr(P, "DW_BUDGETS", (64,))
-    spec = rs.CellSpec("toy-1m", "toy", "full", 64).sweep_runs()[3]
-    o = execute_run(spec, env)
-    d = out.run_dir(env.results_root, spec)
     from safetensors.torch import load_file
 
-    dw = load_file(str(d / "delta_w.safetensors"))
+    from tsfm_adapt.finetune.cell import execute_cell
+
+    monkeypatch.setattr(sc, "PART2_MODELS", ("toy-1m",))
+    monkeypatch.setattr(sc, "DELTAW_BUDGETS", (64,))
+    cell = rs.CellSpec("toy-1m", "toy", "full", 64)
+    res = execute_cell(cell, env)
+    assert res.status == "complete"
+    pub = {m["run_id"]: m for m in sc.index(env.results_root, "deltaw")}
+    assert set(pub) == {r.run_id for r in [*cell.sweep_runs(), *cell.seed_runs(res.selected_lr)]
+                        if r.lr_mult == res.selected_lr}
+    spec = next(r for r in cell.sweep_runs() if r.lr_mult == res.selected_lr)
+    f = sc.area_dir(env.results_root, "deltaw", spec) / "delta_w.safetensors"
+    assert sc.safetensors_dtypes(f) == {"F32"}
+    dw = load_file(str(f))
     assert set(dw) == {"body.weight", "body.bias", "head.weight", "head.bias"}
     assert any(float(v.abs().max()) > 0 for v in dw.values())
-    assert o.record["buffers_equal_base"] is True
+    rec = json.loads((out.run_dir(env.results_root, spec) / "record.json").read_text())
+    assert rec["buffers_equal_base"] is True and rec["sidecar_staged"] == ["deltaw"]
+    assert not (env.results_root / "adapters").exists()  # full FT: no adapter file
+    assert not list(env.local_root.rglob("*.safetensors"))
+
+
+def test_lost_staging_reruns_and_publishes(env, monkeypatch):
+    """Selected seed-0 file missing at publish (task moved node): deterministic rerun, checked against DONE."""
+    import tsfm_adapt.finetune.run as run_mod
+
+    spec = rs.CellSpec("toy-1m", "toy", "lora", 64).sweep_runs()[1]
+    o = run_mod.execute_run(spec, env)
+    assert o.outcome == "done" and sc.staged_file(env.local_root, "adapters", spec).exists()
+    keep = sc.staged_file(env.local_root, "adapters", spec).read_bytes()
+    sc.discard_staged(env.local_root, spec)
+    r = run_mod.publish_sidecars(spec, env, spec.lr_mult)
+    assert r == {"adapters": "published"}
+    assert (sc.area_dir(env.results_root, "adapters", spec) / "adapter.safetensors").read_bytes() == keep
+    assert not (env.local_root / "rerun").exists() or not list((env.local_root / "rerun").iterdir())
+    assert run_mod.publish_sidecars(spec, env, spec.lr_mult) == {"adapters": "already_published"}
+    with pytest.raises(ValueError):  # an unselected LR is never published
+        sc.publish_sidecar(env.local_root, env.results_root, "adapters", spec, "development", "m4",
+                           out.read_done(out.run_dir(env.results_root, spec)), "test", "j", 1)
+
+
+def test_forecast_store_no_float16_overflow(tmp_path):
+    """M10: values far beyond float16 range (1.75% of m4_hourly before) round-trip within 2^-11 s_w."""
+    import types
+
+    import tsfm_adapt.finetune.run as run_mod
+
+    rng = np.random.default_rng(0)
+    q = (rng.standard_normal((5, H, 9)) * 1e6).astype(np.float32)  # [n, H, Q]
+    fd = types.SimpleNamespace(row={"role": "development"})
+    spec = rs.CellSpec("toy-1m", "toy", "head", 64).sweep_runs()[0]
+    _, local, info = run_mod._store(q, "test", "ft_effect", fd, None, spec, tmp_path)
+    assert set(local) == {"forecasts/test__ft_effect.npy", "forecasts/test__ft_effect.scale.npy"}
+    back = out.load_forecast(tmp_path / "forecasts" / "test__ft_effect.npy")
+    ref = q.transpose(0, 2, 1)
+    s_w = np.abs(ref).reshape(5, -1).max(1)
+    assert np.isfinite(back).all() and info["nonfinite"] == 0
+    assert (np.abs(back - ref) <= 2.0 ** -11 * s_w[:, None, None] * 1.001).all()
+
+
+def test_flowstate_scale_factor_every_dataset():
+    """M10: every datasets.csv frequency maps to a FlowState scale factor (S: pilot's 24/60)."""
+    import csv
+
+    from tsfm_adapt.finetune.run import task_kwargs
+    from tsfm_adapt.settings import REPO_ROOT
+
+    gff = pytest.importorskip("tsfm_public.models.flowstate.utils.utils").get_fixed_factor
+    rows = list(csv.DictReader(open(REPO_ROOT / "data" / "datasets.csv")))
+    assert rows
+    for r in rows:
+        k = task_kwargs(r)
+        sf = k.get("scale_factor") or gff(k["freq"], k["domain"])
+        assert sf > 0, r["dataset_id"]
+        if r["freq"] == "S":
+            assert sf == pytest.approx(24 / 60)
+        if r["freq"] == "3T":
+            assert sf == pytest.approx(gff("3T"))
+    with pytest.raises(KeyError):
+        task_kwargs({"dataset_id": "x", "freq": "S", "source_config": "128 Hz"})
 
 
 def test_holdout_seals_every_group(tmp_path, env):
@@ -346,7 +432,8 @@ def test_holdout_seals_every_group(tmp_path, env):
     d = out.run_dir(env.results_root, spec)
     assert not (d / "forecasts").exists()
     root = env.results_root / "sealed" / "holdout" / "forecasts" / "toy-1m" / "toy" / spec.run_id
-    assert {p.name for p in root.iterdir()} == {"test__ft_effect.npy", "unseen__ft_effect.npy"}
+    assert {p.name for p in root.iterdir()} == {"test__ft_effect.npy", "unseen__ft_effect.npy",
+                                                "test__ft_effect.scale.npy", "unseen__ft_effect.scale.npy"}
 
 
 def test_failed_run_leaves_cell_incomplete(env, monkeypatch):
@@ -393,24 +480,6 @@ def test_heartbeat_written_during_cell(env, tmp_path):
     assert rec["runs_done"] == 8 and rec["seq"] <= 20  # per run/cell change and run end, not per eval
 
 
-def test_d14_checkpoints_behind_flag(env, monkeypatch, tmp_path):
-    import tsfm_adapt.finetune.run as run_mod
-
-    csv = make_frozen(tmp_path / "nas4k", budgets="4096")
-    run_mod._DATASET_CACHE.clear()
-    env.nas_root, env.datasets_csv = tmp_path / "nas4k", csv
-    monkeypatch.setattr(P, "MATCHED_TIER", ("toy-1m",))
-    env.schedule_override = {"step_cap": 60, "eval_every": 25, "patience": 10}
-    spec = rs.CellSpec("toy-1m", "toy", "lora", 4096).sweep_runs()[0]
-    run_mod.execute_run(spec, env)
-    assert not (out.run_dir(env.results_root, spec) / "ckpts").exists()  # flag off by default
-    env.save_d14, env.results_root = True, tmp_path / "r_d14"
-    run_mod.execute_run(spec, env)
-    d = out.run_dir(env.results_root, spec)
-    assert sorted(p.name for p in (d / "ckpts").iterdir()) == ["step25.safetensors", "step50.safetensors"]
-    assert "ckpts/step25.safetensors" in out.read_done(d)["outputs"]
-
-
 def test_oom_fails_run_without_adapting_or_leftovers(env, monkeypatch):
     import tsfm_adapt.finetune.run as run_mod
 
@@ -422,4 +491,24 @@ def test_oom_fails_run_without_adapting_or_leftovers(env, monkeypatch):
     o = run_mod.execute_run(spec, env)
     assert o.outcome == "failed" and "out of memory" in o.error
     assert not out.run_dir(env.results_root, spec).exists() and not list(env.results_root.rglob("*.tmp-*"))
+    assert not list(env.local_root.rglob("*.safetensors"))
     assert (env.status_root / "attempts" / spec.run_id / "attempt-1.json").exists()  # the attempt counts
+
+
+def test_check_outputs_on_a_cell(env, monkeypatch):
+    from tsfm_adapt.finetune.cell import execute_cell
+    from tsfm_adapt.finetune.check_outputs import check_root
+    from tsfm_adapt.finetune.heartbeat import Heartbeat
+
+    monkeypatch.setattr(sc, "PART2_MODELS", ("toy-1m",))
+    monkeypatch.setattr(sc, "DELTAW_BUDGETS", (64,))
+    env.heartbeat = Heartbeat(env.status_root, "test", runs_total=10, env={"SLURM_JOB_ID": "1"})
+    reps = [execute_cell(rs.CellSpec("toy-1m", "toy", m, 64), env).to_dict() for m in ("head", "full")]
+    r = check_root(env.results_root, env.local_root, env.status_root, reps, env.nas_root, env.datasets_csv)
+    assert r["n_issues"] == 0, r["issues"]
+    assert r["n_sidecars"] == 6 and r["n_heartbeats"] >= 1 and r["n_forecast_files"] > 10
+    # a tampered forecast is caught
+    f = next((env.results_root / "runs").rglob("test__ft_effect.npy"))
+    f.write_bytes(f.read_bytes()[:-2] + b"\x00\x7c")  # last value -> float16 inf
+    r = check_root(env.results_root, env.local_root, None, reps, env.nas_root, env.datasets_csv)
+    assert any("DONE hashes" in i for i in r["issues"]) and any("inf" in i for i in r["issues"])

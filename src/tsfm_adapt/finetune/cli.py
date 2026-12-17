@@ -28,7 +28,7 @@ def main(argv=None) -> None:
     ap.add_argument("--nas-root", type=Path, default=None)
     ap.add_argument("--datasets-csv", type=Path, default=None)
     ap.add_argument("--schedule-override", default=None, help='JSON, e.g. {"step_cap": 50} (tests only)')
-    ap.add_argument("--d14", action="store_true", help="D14 intermediate checkpoints")
+    ap.add_argument("--local-root", type=Path, default=None, help="node-local ΔW/adapter staging (default LOCAL_SCRATCH)")
     ap.add_argument("--packed", action="store_true")
     ap.add_argument("--cluster", default=os.environ.get("TSFM_CLUSTER", "local"))
     ap.add_argument("--report", type=Path, default=None)
@@ -37,7 +37,7 @@ def main(argv=None) -> None:
     cells = [CellSpec.from_dict(d) for d in json.loads(a.cells.read_text())]
     hb = Heartbeat(a.status, a.cluster, runs_total=0) if a.status else Heartbeat.null()
     ctx = ExecContext(results_root=a.results, device=a.device, status_root=a.status, nas_root=a.nas_root,
-                      datasets_csv=a.datasets_csv, cluster=a.cluster, packed=a.packed, save_d14=a.d14,
+                      datasets_csv=a.datasets_csv, cluster=a.cluster, packed=a.packed, local_root=a.local_root,
                       schedule_override=json.loads(a.schedule_override) if a.schedule_override else None,
                       heartbeat=hb)
     results = []

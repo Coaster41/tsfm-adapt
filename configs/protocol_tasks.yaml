@@ -1,0 +1,15 @@
+# FlowState scale factor (M10). FlowState's own get_fixed_factor(freq, domain) covers the GIFT frequencies
+# (T, nT, H, D, W, M, ...): BASE_SEASON (24) / samples per natural cycle (day for sub-daily data, week or
+# year for daily data). Frequencies it does not cover get an explicit factor here, by the same rule:
+#   S  (60 Hz physiological signals): 24 / 60 = 0.4, the pilot's setting for the 60 Hz ECG
+#      (scripts/make_pilot_data.py: flowstate_scale_factor = 24 / ECG_FS). Keyed by the sampling rate
+#      in datasets.csv source_config ("... 60 Hz"); another rate fails loudly.
+#   3T: one day of 3-minute samples, 24 / 480 = 0.05 (identical to get_fixed_factor("3T")).
+#   B  (business days, finance: no weekly cycle in FlowState's convention): one year of business days,
+#      24 / (365 * 5 / 7) = 0.092055 (the 'D' rule, 24 / 365, on the business-day calendar).
+# datasets.<dataset_id>: optional per-dataset override of the set_task arguments.
+freq_scale_factor:
+  S: {60: 0.4}
+  3T: 0.05
+  B: 0.0920548
+datasets: {}

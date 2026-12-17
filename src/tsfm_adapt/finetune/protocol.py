@@ -19,8 +19,9 @@ Precision (§5.2, §4.3): bf16 autocast with fp32 master weights, except FlowSta
 Kairos full FT (fp32). ``cell_precision`` is what a scheduler should put in a CellSpec; the executor
 upgrades a bf16 cell of a forced-fp32 pair to fp32 itself (run IDs then say fp32).
 
-Micro-batch (§5.2): fixed per (model, method, C) from ``configs/protocol_microbatch.yaml``; default
-32 (= no accumulation). An OOM fails the run; nothing adapts.
+Micro-batch (§5.2, M10): training 32 everywhere; evaluation batch per (model, C) from
+``configs/protocol_microbatch.yaml`` (infra's OOM probe; FlowState 32). An OOM fails the run; nothing
+adapts. ΔW/adapter eligibility lives in ``contracts.sidecar.wants`` (M10); D14 checkpoints are off.
 """
 
 from __future__ import annotations
@@ -46,16 +47,6 @@ LOSS_VERSION = "M2: pinball(model levels)/max(nanmean|ctx|, 0.1*mean|y|), clamp 
 # §5.2 / §4.2 (M8): pairs that train in fp32 regardless of the cell's precision
 FP32_ALWAYS = {"flowstate-r1.1": ("head", "lora", "full", "zs")}
 FP32_METHODS = {("kairos-23m", "full"), ("kairos-10m", "full"), ("kairos-50m", "full")}
-
-# §5.5 ΔW: Part 2 models
-PART2_MODELS = ("chronos2-28m", "chronos3-25m", "toto2-22m", "timestral-28m", "flowstate-r1.1", "moirai2-11m",
-                "kairos-23m", "timestral-5m", "timestral-123m", "timestral-209m")
-DW_BUDGETS = (4096, 32768)
-# D14 intermediate checkpoints: matched tier, budget 4096, log-spaced steps (only with the flag on)
-MATCHED_TIER = ("chronos2-28m", "chronos3-25m", "toto2-22m", "timestral-28m", "moirai2-11m", "flowstate-r1.1",
-                "kairos-23m")
-D14_STEPS = (25, 50, 100, 200, 400, 800, 1600)
-
 
 @dataclass(frozen=True)
 class Schedule:
@@ -115,26 +106,23 @@ def cell_precision(model: str, method: str) -> str:
 
 @functools.lru_cache(maxsize=1)
 def _microbatch_table() -> dict:
-    return yaml.safe_load(MICROBATCH_FILE.read_text()) if MICROBATCH_FILE.exists() else {}
+    return (yaml.safe_load(MICROBATCH_FILE.read_text()) or {}) if MICROBATCH_FILE.exists() else {}
 
 
-def micro_batch(model: str, method: str, C: int) -> tuple[int, int]:
-    """(train micro-batch, eval batch) for (model, method, C). Fixed; never adapted on OOM."""
-    t = _microbatch_table()
-    d = t.get("default", {"train": rs.BATCH_SIZE, "eval": 128})
-    m = (t.get("models", {}) or {}).get(model, {}) or {}
-    e = {**d, **m.get("all", {}), **m.get(method, {}), **m.get(f"{method}@{C}", {})}
-    mb = int(e["train"])
+def micro_batch(model: str, method: str, C: int) -> int:
+    """Training micro-batch (M10: 32 everywhere, i.e. no accumulation). Fixed; never adapted on OOM."""
+    mb = int(_microbatch_table().get("train", rs.BATCH_SIZE))
     if rs.BATCH_SIZE % mb:
         raise ValueError(f"micro-batch {mb} does not divide the batch {rs.BATCH_SIZE}")
-    return mb, int(e["eval"])
+    return mb
 
 
-def wants_delta_w(model: str, budget: int, dataset_role: str) -> bool:
-    """§5.5: ΔW for Part 2 models at 4096/32768 on development datasets (all LRs at seed 0 are kept,
-    because selection happens after the seed-0 runs are published; see TRAIN_REPORT)."""
-    return model in PART2_MODELS and budget in DW_BUDGETS and dataset_role == "development"
-
-
-def wants_d14(model: str, budget: int, enabled: bool) -> bool:
-    return enabled and model in MATCHED_TIER and budget == 4096
+def eval_batch(model: str, C: int) -> int:
+    """Evaluation (validation / forecast) batch per (model, C) (M10): frozen in config from infra's OOM
+    probe at C 2048 / H 60 on the model's cluster; FlowState 32. ``eval.<model>`` is either one int
+    (all C) or {C: int, default: int}; missing models use ``eval.default``."""
+    e = _microbatch_table().get("eval", {}) or {}
+    v = e.get(model, e.get("default", 128))
+    if isinstance(v, dict):
+        v = v.get(int(C), v.get(str(C), v.get("default", e.get("default", 128))))
+    return int(v)

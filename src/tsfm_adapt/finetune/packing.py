@@ -31,9 +31,20 @@ def _norm_done(done: dict, root: Path) -> dict:
     return o
 
 
+def _sidecars(root: Path) -> dict:
+    """{run_id: {area: file sha256}} of the published ΔW/adapter areas (M10)."""
+    o: dict = {}
+    for area in ("deltaw", "adapters"):
+        for m in (Path(root) / area).glob("*/*/*/MANIFEST.json"):
+            o.setdefault(m.parent.name, {})[area] = json.loads(m.read_text())["files"]
+    return o
+
+
 def compare_roots(a: Path, b: Path) -> dict:
-    """Per run_id: 'identical' | 'different' | 'missing_in_b' | 'missing_in_a'."""
+    """Per run_id: 'identical' | 'different' | 'missing_in_b' | 'missing_in_a' (run outputs from the
+    DONE hashes plus the published ΔW/adapter files)."""
     res = {}
+    sa, sb = _sidecars(a), _sidecars(b)
     da = {p.parent.name: p for p in (Path(a) / "runs").rglob("DONE.json")}
     db = {p.parent.name: p for p in (Path(b) / "runs").rglob("DONE.json")}
     for rid in sorted(set(da) | set(db)):
@@ -42,8 +53,8 @@ def compare_roots(a: Path, b: Path) -> dict:
         elif rid not in da:
             res[rid] = "missing_in_a"
         else:
-            x = _norm_done(json.loads(da[rid].read_text()), Path(a))
-            y = _norm_done(json.loads(db[rid].read_text()), Path(b))
+            x = _norm_done(json.loads(da[rid].read_text()), Path(a)) | {"sidecar": sa.get(rid)}
+            y = _norm_done(json.loads(db[rid].read_text()), Path(b)) | {"sidecar": sb.get(rid)}
             res[rid] = "identical" if x == y else "different"
             if x != y:
                 res[rid] = "different: " + ",".join(sorted(k for k in set(x) | set(y) if x.get(k) != y.get(k)))
@@ -56,6 +67,7 @@ def _cli(cells: list[dict], results: Path, extra: list[str], tag: str, packed: b
     f.write_text(json.dumps(cells))
     log = open(results / f"log_{tag}.txt", "w")
     cmd = [sys.executable, "-m", "tsfm_adapt.finetune.cli", str(f), "--results", str(results),
+           "--local-root", str(results / "_local"),
            "--report", str(results / f"report_{tag}.json"), *extra] + (["--packed"] if packed else [])
     return subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=dict(os.environ))
 
