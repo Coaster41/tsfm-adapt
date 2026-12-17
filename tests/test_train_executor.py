@@ -155,7 +155,8 @@ def test_lr_and_precision_rules():
     assert P.cell_precision("flowstate-r1.1", "lora") == "fp32"
     assert P.cell_precision("kairos-23m", "full") == "fp32" and P.cell_precision("kairos-23m", "lora") == "bf16"
     assert P.micro_batch("chronos2-28m", "full", 2048) == 32  # M10: 32 everywhere
-    assert P.eval_batch("chronos2-28m", 2048) == 128 and P.eval_batch("flowstate-r1.1", 512) == 32
+    assert P.eval_batch("chronos2-28m", 2048) == 256 and P.eval_batch("flowstate-r1.1", 512) == 32  # probe (fp32 value)
+    assert P.eval_batch("kairos-23m", 2048) == 128  # not probed yet: eval.default
 
 
 def test_sampler_keyed_and_with_replacement(tmp_path):
