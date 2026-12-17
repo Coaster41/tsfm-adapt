@@ -1,3 +1,21 @@
+# §5.2 / M10 micro-batch and evaluation batch (frozen in config; an OOM fails the run, nothing adapts).
+# train: the training micro-batch, 32 everywhere (= no gradient accumulation).
+# eval:  validation / forecast batch per (model, C). Filled by infra from an OOM probe at C 2048 / H 60
+#        on the model's cluster. A model's value is one int (every C) or {<C>: int, default: int};
+#        models not listed use eval.default. FlowState: 32 (M10).
+# Lead merge (12-17): `eval` = infra's probe value at fp32 (the smaller one), used for both precisions so the
+# config hash does not depend on a §4.3 fp32 fallback and an fp32 restart cannot OOM at evaluation.
+# `eval_batch` below is infra's raw probe table (per precision + max_pack; runner/submit.py reads max_pack).
+train: 32
+eval:
+  default: 128
+  flowstate-r1.1: 32
+  chronos2-28m: 256
+  chronos2-120m: 256
+  chronos2-synth: 256
+  toto2-4m: 1024
+  toto2-22m: 512
+  toto2-313m: 512
 # Micro-batch and evaluation batch (protocol v6.2 M10). Written by scripts/slurm/eval_batch_probe.py --yaml.
 # Training micro-batch 32 everywhere. Evaluation batch per model from an OOM probe at C 2048 / H 60 on the
 # model's cluster, inside one packed slot (memory 1/k of the GPU) with a full-FT run's training state resident
@@ -7,7 +25,6 @@
 # probe: NVIDIA RTX A5000 (markov-2.ics.uci.edu), k = 4 (memory fraction 0.25), 2026-12-17T07:31:43Z
 # probe: NVIDIA RTX A5000 (markov-2.ics.uci.edu), k = 2 (memory fraction 0.50), 2026-12-17T07:37:12Z
 # probe: NVIDIA RTX A5000 (markov-2.ics.uci.edu), k = 1 (memory fraction 1.00), 2026-12-17T07:38:15Z
-train_micro_batch: 32
 probe: {C: 2048, H: 60}
 eval_batch:
   chronos2-120m: {bf16: 256, fp32: 256, max_pack: 4}  # k 4: max ok bf16 512 / fp32 512, train peak 3.9 / 5.2 GB

@@ -13,6 +13,7 @@ REGISTRY: dict[str, str] = {
     "moiraix-dec": "moirai:MoiraiXAdapter",
     "chronos2-28m": "chronos:Chronos2_28M",
     "chronos2-120m": "chronos:Chronos2_120M",
+    "chronos2-synth": "chronos:Chronos2Synth",
     "chronos3-25m": "chronos:Chronos3_25M",
     "chronos3-46m": "chronos:Chronos3_46M",
     "chronos3-156m": "chronos:Chronos3_156M",

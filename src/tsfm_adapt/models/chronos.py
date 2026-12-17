@@ -176,6 +176,17 @@ class Chronos2_28M(Chronos2Adapter):
     hf_id = "autogluon/chronos-2-small"
 
 
+class Chronos2Synth(Chronos2Adapter):
+    """Chronos-2 (120M architecture) trained on synthetic data only (spec §1.3, R4-E9; M9).
+    Same config as chronos2-120m except the quantile head: 13 levels (0.01, 0.05, deciles,
+    0.95, 0.99) instead of 21, so its output layer is ~0.5M params smaller. The deciles the
+    adapter uses are all present, so forward/rollout, head, LoRA targets and structural zeros
+    are inherited unchanged (the long-horizon unroll recombines over the model's own levels)."""
+
+    name = "chronos2-synth"
+    hf_id = "autogluon/chronos-2-synth"
+
+
 class Chronos3_25M(Chronos3Adapter):
     name = "chronos3-25m"
     hf_id = "amazon/chronos-3-tiny"
