@@ -218,7 +218,9 @@ class Monitor:
                 continue
             age_h = (self.now.timestamp() - jf.stat().st_mtime) / 3600
             started = {e.get("bundle") for e in evs if e.get("submission") == name and e["event"] == "start"}
-            if age_h > NOT_STARTED_H and len(started) < len(tasks):
+            # tasks queued behind the array's %N throttle are not news: alert only if fewer have started than it allows
+            need = min(len(tasks), int(sub.get("throttle") or len(tasks)))
+            if age_h > NOT_STARTED_H and len(started) < need:
                 out.append(Alert(f"notstarted:{name}:{int(age_h // NOT_STARTED_H)}", "not_started", "info",
                                  f"{name}: {len(tasks) - len(started)} of {len(tasks)} tasks have no start event "
                                  f"{age_h:.0f} h after submission (pending or failed)",

@@ -277,3 +277,22 @@ def test_throughput_remaining_skips_superseded(tmp_path):
     m = _mon(nas, T0)
     m.poll()
     assert m.state["throughput"]["remaining_gpu_h"] == 1.5
+
+
+def test_not_started_respects_throttle(tmp_path):
+    """dn-585c3b7-grid (%16): 304 of 405 tasks queued behind the throttle are normal; the alert needs fewer started
+    tasks than the throttle allows."""
+    def case(nas, n_started):
+        _sub(nas, n=3)
+        sub = json.loads((nas / "jobs" / "denali-a" / "submission.json").read_text())
+        sub["throttle"] = 2
+        (nas / "jobs" / "denali-a" / "submission.json").write_text(json.dumps(sub))
+        jf = nas / "jobs" / "denali-a" / "jobids.txt"
+        jf.write_text("100\n")
+        old = (T0 - dt.timedelta(hours=7)).timestamp()
+        os.utime(jf, (old, old))
+        for t in range(n_started):
+            _ev(nas, "denali", f"100_{t}", "start", T0 - dt.timedelta(hours=6), t)
+        return any(a.kind == "not_started" for a in _mon(nas, T0).poll())
+    assert case(tmp_path / "a", 1)        # 1 started < throttle 2
+    assert not case(tmp_path / "b", 2)    # 2 started = throttle; task 2 is queued behind it
