@@ -359,11 +359,12 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
     rows, inf, ok = [], [], True
     n = (steps + TIMING_WARMUP) * BATCH_SIZE
     only_c = {int(c) for c in os.environ.get("TSFM_GATES_TIMING_C", "").split(",") if c}  # diagnostic filter
-    for C, ds in TIMING_DATASETS.items():
-        if only_c and C not in only_c:
-            continue
+    seq = [(m, int(c)) for m, c in (x.split("@") for x in os.environ.get("TSFM_GATES_TIMING_SEQ", "").split(",") if x)]
+    plan = seq or [(m, C) for C in TIMING_DATASETS for m in METHODS if not only_c or C in only_c]
+    for meth, C in plan:
+        ds = TIMING_DATASETS[C]
         fd = _fd(ds)
-        for meth in METHODS:
+        if True:
             prec = P.cell_precision(model, meth)
             r = {"model": model, "method": meth, "C_nominal": C, "dataset": ds, "precision": prec}
             print(f"[timing-row] start {meth}@{C}", file=sys.stderr, flush=True)
@@ -412,7 +413,7 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
                         "aborted": f"CUDA context unusable after {model} {meth} C{C} (first error kept in its row)"}
     eb = eval_batch or P.eval_batch(model, 2048)
     for C in (512, 2048):
-        if only_c and C not in only_c:
+        if (only_c and C not in only_c) or seq:
             continue
         fd = _fd(TIMING_DATASETS[C])
         try:
@@ -447,12 +448,17 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
 
 
 VARIANTS = ("base", "fp32", "plain_only", "ups_only", "ups_dup", "efficient_attn", "eval_nograd",
-            "seq_empty", "seq_noempty", "seq_sync_empty", "t2048_only", "seq_lt", "seq_norr", "t2048_lt")
+            "seq_empty", "seq_noempty", "seq_sync_empty", "t2048_only", "seq_lt", "seq_norr", "t2048_lt",
+            "b_head", "b_lora", "b_full", "b_head2")
 SEQ_MODES = {"seq_empty": "on", "seq_noempty": "off", "seq_sync_empty": "sync", "t2048_only": "on",
-             "seq_lt": "on", "seq_norr": "on", "t2048_lt": "on"}
+             "seq_lt": "on", "seq_norr": "on", "t2048_lt": "on", "b_head": "on", "b_lora": "on", "b_full": "on",
+             "b_head2": "on"}
 # replay settings per variant: timing C values, BLAS backend, bf16 reduced-precision reduction
 SEQ_OPTS = {"t2048_only": {"C": "2048"}, "seq_lt": {"blas": "cublaslt"}, "seq_norr": {"bf16_rr": False},
-            "t2048_lt": {"C": "2048", "blas": "cublaslt"}}
+            "t2048_lt": {"C": "2048", "blas": "cublaslt"},
+            # bisect (214414: C 2048 alone passes, after the C 512 rows it faults): which earlier row leaves the state
+            "b_head": {"seq": "head@512,head@2048"}, "b_lora": {"seq": "lora@512,head@2048"},
+            "b_full": {"seq": "full@512,head@2048"}, "b_head2": {"seq": "head@2048,head@2048"}}
 
 
 def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
@@ -467,6 +473,8 @@ def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
         os.environ.setdefault("TSFM_GATES_TIMING_STEPS", "5")
         if "C" in o:
             os.environ["TSFM_GATES_TIMING_C"] = o["C"]
+        if "seq" in o:
+            os.environ["TSFM_GATES_TIMING_SEQ"] = o["seq"]
         if "blas" in o:
             torch.backends.cuda.preferred_blas_library(o["blas"])
         if "bf16_rr" in o:

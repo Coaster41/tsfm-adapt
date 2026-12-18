@@ -283,3 +283,18 @@ def test_seq_variants_replay_timing_with_empty_cache_modes(monkeypatch):
         calls.clear()
         monkeypatch.setenv("TSFM_GATES_EMPTY_CACHE", mode)
         assert dg._empty_cache() == "" and calls == want
+
+
+def test_timing_sequence_filter_orders_rows(monkeypatch):
+    """Bisect knob (214414): TSFM_GATES_TIMING_SEQ runs exactly these method@C rows in this order, no inference;
+    default plan unchanged (C 512 head/lora/full, then C 2048)."""
+    monkeypatch.setattr(dg, "_fd", lambda ds: object())
+    monkeypatch.setattr(dg, "_load", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("x")))
+    monkeypatch.setattr("tsfm_adapt.finetune.runloop.setup_determinism", lambda: None)
+    monkeypatch.delenv("TSFM_GATES_TIMING_C", raising=False)
+    monkeypatch.setenv("TSFM_GATES_TIMING_SEQ", "full@512,head@2048")
+    r = dg.gate_timing("chronos3-25m", "cpu", 32)
+    assert [(x["method"], x["C_nominal"]) for x in r["train"]] == [("full", 512), ("head", 2048)] and r["inference"] == []
+    monkeypatch.delenv("TSFM_GATES_TIMING_SEQ")
+    r = dg.gate_timing("chronos3-25m", "cpu", 32)
+    assert [(x["method"], x["C_nominal"]) for x in r["train"]] == [(m, c) for c in (512, 2048) for m in dg.METHODS]
