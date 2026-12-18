@@ -118,7 +118,7 @@ def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
     # ... and the gates script passes them through --cleanenv into the container
     sh = (Path(dg.__file__).resolve().parents[3] / "scripts" / "slurm" / "denali_gates.sh").read_text()
     allow = re.search(r"env \| grep -E '([^']+)'", sh).group(1)
-    for v in ("CUDA_LAUNCH_BLOCKING=1", "CUBLAS_WORKSPACE_CONFIG=:32768:2", "TSFM_GATES_TIMING_STEPS=5", "TORCH_SHOW_CPP_STACKTRACES=1", "SLURM_JOB_ID=1"):
+    for v in ("CUDA_LAUNCH_BLOCKING=1", "PYTORCH_NO_CUDA_MEMORY_CACHING=1", "CUBLAS_WORKSPACE_CONFIG=:32768:2", "TSFM_GATES_TIMING_STEPS=5", "TORCH_SHOW_CPP_STACKTRACES=1", "SLURM_JOB_ID=1"):
         assert re.match(allow, v), v
     assert not re.match(allow, "HOME=/x")
     # a gates submission planned before the "template" field (dn-gates-80425e1): recognised by gates.tsv
@@ -263,6 +263,7 @@ def test_seq_variants_replay_timing_with_empty_cache_modes(monkeypatch):
     for v, mode in dg.SEQ_MODES.items():
         r = dg.variant_run("chronos3-25m", v, "cuda")
         assert seen["mode"] == mode and r["error"] == "CUBLAS" and r["rows"] == ["head@2048"] and r["pass"] is False
+        assert r["failed_row"] == "head@2048"
     calls = []
     monkeypatch.setattr(torch.cuda, "empty_cache", lambda: calls.append("e"))
     monkeypatch.setattr(torch.cuda, "synchronize", lambda: calls.append("s"))

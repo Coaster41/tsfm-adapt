@@ -429,7 +429,8 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
                             "peak_gb": torch.cuda.max_memory_allocated() / 1e9 if cuda else None})
             del ad
         except Exception as e:  # noqa: BLE001
-            inf.append({"model": model, "C": C, "error": f"{type(e).__name__}: {e}"[:500]})
+            inf.append({"model": model, "C": C, "error": f"{type(e).__name__}: {e}"[:500],
+                        "traceback": traceback.format_exc()[-3000:]})
             ok = False
         if cuda and (err := _empty_cache()):
             inf.append({"model": model, "C": C, "error": err})
@@ -452,8 +453,10 @@ def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
         os.environ["TSFM_GATES_EMPTY_CACHE"] = SEQ_MODES[variant]
         os.environ.setdefault("TSFM_GATES_TIMING_STEPS", "5")
         r = gate_timing(model, device, None)
-        err = next((x.get("error") for x in r["train"] + r["inference"] if x.get("error")), None)
-        return {"variant": variant, "pass": r["pass"], "error": err, "aborted": r.get("aborted"),
+        bad = next((x for x in r["train"] + r["inference"] if x.get("error")), {})
+        return {"variant": variant, "pass": r["pass"], "error": bad.get("error"), "aborted": r.get("aborted"),
+                "failed_row": f"{bad.get('method', 'inf')}@{bad.get('C_nominal', bad.get('C'))}" if bad else None,
+                "traceback": bad.get("traceback"),
                 "rows": [f"{x.get('method', 'inf')}@{x.get('C_nominal', x.get('C'))}" for x in r["train"] + r["inference"]]}
     import torch
     from tsfm_adapt.contracts.runspec import BATCH_SIZE
