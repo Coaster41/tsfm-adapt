@@ -22,6 +22,9 @@ From: ubuntu@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd12
     apt-get install -y -qq --no-install-recommends ca-certificates gcc libc6-dev git util-linux procps rsync >/dev/null
     rm -rf /var/lib/apt/lists/*
 
+    # uv extracts wheels under TMPDIR; the build mounts the host's small /tmp, which the CUDA wheels can fill
+    # (12-18: "No space left on device" extracting cuBLAS). Use the image's own build tree (APPTAINER_TMPDIR).
+    export TMPDIR=/opt/build-tmp; mkdir -p "$TMPDIR"
     export UV_PYTHON_INSTALL_DIR=/opt/python UV_NO_CACHE=1 UV_PYTHON_PREFERENCE=only-managed
     /opt/uv/uv python install {{ PYVER }}
     PY=$(/opt/uv/uv python find {{ PYVER }})
@@ -42,6 +45,7 @@ From: ubuntu@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd12
     test -f "$INC/Python.h"
     echo "$INC" > /opt/env/pyinc
     /opt/uv/uv pip freeze --python /opt/venv/bin/python > /opt/env/freeze.txt
+    rm -rf /opt/build-tmp
 
 %environment
     export PATH=/opt/venv/bin:$PATH
