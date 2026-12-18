@@ -31,8 +31,14 @@ if [[ ${TSFM_SSH_DRY_RUN:-0} == 1 ]]; then
 fi
 # Non-login shell: no Slurm on PATH (12-18 test: "squeue: command not found"). Load the system profile only,
 # not ~/.bash_profile / ~/.bashrc (conda init would start Python on the login node), plus common Slurm paths.
+# On denali-submit Slurm comes from environment modules (~/.bashrc: `module load slurm` -> /pkg/slurm/<ver>/bin,
+# 26.05.1 on 12-18). Do just that: no ~/.bashrc (conda would start Python on the login node).
 p0=$PATH
-set +u  # /etc/profile reads unset variables
+set +u  # /etc/profile and the modules init read unset variables
 . /etc/profile >/dev/null 2>&1 || true
-export PATH="$p0:$PATH:/usr/local/bin:/opt/slurm/bin:/usr/local/slurm/bin"
+if [[ -f /opt/Modules/init/bash ]]; then
+  . /opt/Modules/init/bash >/dev/null 2>&1 && module load slurm >/dev/null 2>&1 || true
+fi
+newest=$(ls -d /pkg/slurm/*/bin 2>/dev/null | sort -V | tail -1)  # fallback if the module is missing
+export PATH="$p0:$PATH${newest:+:$newest}:/usr/local/bin"
 exec bash -o noglob -c "$cmd"

@@ -59,7 +59,9 @@ def test_refused(cmd, tmp_path):
 def test_runs_with_system_profile_not_user_rc(tmp_path):
     """12-18: the forced command's shell had no Slurm on PATH. It now loads /etc/profile (never ~/.bashrc)."""
     src = SCRIPT.read_text()
-    assert ". /etc/profile" in src and ".bashrc" not in src.split("# Non-login shell")[1].split("\n", 2)[2]
+    assert ". /etc/profile" in src and "module load slurm" in src and "/pkg/slurm/" in src
+    code = [ln for ln in src.splitlines() if not ln.lstrip().startswith("#")]
+    assert not any(".bashrc" in ln or ".bash_profile" in ln or "conda" in ln for ln in code)
     stub = tmp_path / "bin"
     stub.mkdir()
     (stub / "squeue").write_text("#!/bin/bash\necho \"stub squeue $*\"\n")
