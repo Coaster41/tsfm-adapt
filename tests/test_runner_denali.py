@@ -262,6 +262,16 @@ def test_seq_variants_replay_timing_with_empty_cache_modes(monkeypatch):
 
     monkeypatch.setattr(dg, "gate_timing", fake_timing)
     monkeypatch.delenv("TSFM_GATES_EMPTY_CACHE", raising=False)
+    monkeypatch.delenv("TSFM_GATES_TIMING_C", raising=False)
+    blas = []
+    monkeypatch.setattr(torch.backends.cuda, "preferred_blas_library", lambda b=None: blas.append(b))
+    rr0 = torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction
+    r = dg.variant_run("chronos3-25m", "t2048_lt", "cuda")
+    assert os.environ["TSFM_GATES_TIMING_C"] == "2048" and blas == ["cublaslt"]
+    monkeypatch.delenv("TSFM_GATES_TIMING_C")
+    dg.variant_run("chronos3-25m", "seq_norr", "cuda")
+    assert torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction is False
+    torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = rr0
     for v, mode in dg.SEQ_MODES.items():
         r = dg.variant_run("chronos3-25m", v, "cuda")
         assert seen["mode"] == mode and r["error"] == "CUBLAS" and r["rows"] == ["head@2048"] and r["pass"] is False

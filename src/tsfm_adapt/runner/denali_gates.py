@@ -358,7 +358,10 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
     steps = int(os.environ.get("TSFM_GATES_TIMING_STEPS", TIMING_STEPS))
     rows, inf, ok = [], [], True
     n = (steps + TIMING_WARMUP) * BATCH_SIZE
+    only_c = {int(c) for c in os.environ.get("TSFM_GATES_TIMING_C", "").split(",") if c}  # diagnostic filter
     for C, ds in TIMING_DATASETS.items():
+        if only_c and C not in only_c:
+            continue
         fd = _fd(ds)
         for meth in METHODS:
             prec = P.cell_precision(model, meth)
@@ -409,6 +412,8 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
                         "aborted": f"CUDA context unusable after {model} {meth} C{C} (first error kept in its row)"}
     eb = eval_batch or P.eval_batch(model, 2048)
     for C in (512, 2048):
+        if only_c and C not in only_c:
+            continue
         fd = _fd(TIMING_DATASETS[C])
         try:
             ad, Cu = _load(model, device, fd)
@@ -442,8 +447,12 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
 
 
 VARIANTS = ("base", "fp32", "plain_only", "ups_only", "ups_dup", "efficient_attn", "eval_nograd",
-            "seq_empty", "seq_noempty", "seq_sync_empty")
-SEQ_MODES = {"seq_empty": "on", "seq_noempty": "off", "seq_sync_empty": "sync"}
+            "seq_empty", "seq_noempty", "seq_sync_empty", "t2048_only", "seq_lt", "seq_norr", "t2048_lt")
+SEQ_MODES = {"seq_empty": "on", "seq_noempty": "off", "seq_sync_empty": "sync", "t2048_only": "on",
+             "seq_lt": "on", "seq_norr": "on", "t2048_lt": "on"}
+# replay settings per variant: timing C values, BLAS backend, bf16 reduced-precision reduction
+SEQ_OPTS = {"t2048_only": {"C": "2048"}, "seq_lt": {"blas": "cublaslt"}, "seq_norr": {"bf16_rr": False},
+            "t2048_lt": {"C": "2048", "blas": "cublaslt"}}
 
 
 def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
@@ -452,8 +461,16 @@ def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
     Batches are split into rows that the model upsamples (stripped length <= 1024) and plain rows, as the
     Chronos-3 adapter does."""
     if variant in SEQ_MODES:  # the timing gate's own sequence (C 512 head/LoRA/full, then C 2048) in this process
+        import torch
+        o = SEQ_OPTS.get(variant, {})
         os.environ["TSFM_GATES_EMPTY_CACHE"] = SEQ_MODES[variant]
         os.environ.setdefault("TSFM_GATES_TIMING_STEPS", "5")
+        if "C" in o:
+            os.environ["TSFM_GATES_TIMING_C"] = o["C"]
+        if "blas" in o:
+            torch.backends.cuda.preferred_blas_library(o["blas"])
+        if "bf16_rr" in o:
+            torch.backends.cuda.matmul.allow_bf16_reduced_precision_reduction = o["bf16_rr"]
         r = gate_timing(model, device, None)
         bad = next((x for x in r["train"] + r["inference"] if x.get("error")), {})
         return {"variant": variant, "pass": r["pass"], "error": bad.get("error"), "aborted": r.get("aborted"),
