@@ -70,3 +70,26 @@ def test_runs_with_system_profile_not_user_rc(tmp_path):
            "TSFM_SSH_LOG": str(tmp_path / "log")}
     r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
     assert r.returncode == 0 and "stub squeue --me" in r.stdout
+
+
+@pytest.mark.parametrize("cmd,current,allowed", [
+    ("scontrol update JobId=214873 ArrayTaskThrottle=8", 16, True),     # lower: allowed (Coen 12-18)
+    ("scontrol update JobId=214873 ArrayTaskThrottle=16", 16, False),   # same: not a lowering
+    ("scontrol update JobId=214873 ArrayTaskThrottle=32", 16, False),   # raise: needs Coen's manual OK
+    ("scontrol update JobId=214873 ArrayTaskThrottle=0", 16, False),    # 0 = unlimited in Slurm
+    ("scontrol update JobId=214873 ArrayTaskThrottle=08", 16, True),    # leading zero is decimal 8, not octal
+    ("scontrol update JobId=214873 ArrayTaskThrottle=8", None, False),  # current unknown: refuse
+    ("scontrol update JobId=214873 TimeLimit=99:00:00", 16, False),     # any other scontrol: refused
+    ("scontrol update JobId=214873 ArrayTaskThrottle=8; scancel 1", 16, False),
+])
+def test_throttle_lower_only(cmd, current, allowed, tmp_path):
+    fake = tmp_path / "bin"
+    fake.mkdir()
+    out = f"JobId=214873 ArrayJobId=214873 ArrayTaskThrottle={current} JobName=x" if current is not None else ""
+    (fake / "scontrol").write_text(f"#!/bin/bash\necho '{out}'\n")
+    (fake / "scontrol").chmod(0o755)
+    env = {"PATH": f"{fake}:{os.environ['PATH']}", "HOME": str(tmp_path), "SSH_ORIGINAL_COMMAND": cmd,
+           "TSFM_SSH_DRY_RUN": "1", "TSFM_SSH_LOG": str(tmp_path / "log")}
+    p = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+    assert (p.returncode == 0 and p.stdout.startswith("ALLOW")) == allowed, (p.stdout, p.stderr)
+    assert ("ALLOW" if allowed else "DENY") in (tmp_path / "log").read_text()
