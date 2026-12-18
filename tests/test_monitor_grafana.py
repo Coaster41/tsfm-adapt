@@ -152,7 +152,7 @@ def test_unmatched_failure_and_empty_queue_gives_resubmit(tmp_path):
     f = [a for a in al if a.key.startswith("grafana:failed")][0]
     assert f.message.startswith("Denali: 3 job(s)") and "died before its first NAS write" in f.message
     e = [a for a in al if a.kind == "denali_done"][0]
-    assert e.severity == "alert" and "denali-a 0-2" in e.message and e.fix.startswith("sbatch --parsable")
+    assert e.severity == "alert" and "denali-a 0-2" in e.message and e.fix.startswith("TSFM_CLUSTER=denali ") and " sbatch --parsable " in e.fix
     assert "--array=0-2%8" in e.fix
 
 

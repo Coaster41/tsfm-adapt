@@ -70,7 +70,7 @@ def test_killed_job_gives_resubmit_line(tmp_path):
     al = m.poll()
     resub = [a for a in al if a.key.startswith("resubmit:")]
     assert len(resub) == 1
-    assert "--array=0,2%8" in resub[0].fix and resub[0].fix.startswith("sbatch --parsable")
+    assert "--array=0,2%8" in resub[0].fix and " sbatch --parsable " in resub[0].fix and "--export" not in resub[0].fix
     assert any(a.kind == "ended_unfinished" and "100_0" in a.message for a in al)
 
 

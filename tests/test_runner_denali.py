@@ -143,3 +143,17 @@ def test_bridge_compare_toy(tmp_path):
     assert all(abs(r["delta_g_val"] - 0.003) < 1e-9 for r in res["cells"])
     assert not res["pass"]  # mean signed 0.003 > 0.002
     assert "FAIL" in br.compare_md(res)
+
+
+def test_command_line_denali_has_no_export(tmp_path):
+    """Denali holds every task with an explicit --export=ALL,VAR=... (12-17, 214266): env goes before sbatch."""
+    import pytest
+    from tsfm_adapt.runner.submit import command_line
+    args = ["sbatch", "--parsable", "--array=0-1%8", "/r/x.sbatch"]
+    d = command_line("denali", args, ["TSFM_CLUSTER=denali", "TSFM_RELEASE_DIR=/r"], tmp_path / "j.txt")
+    assert d.startswith("TSFM_CLUSTER=denali TSFM_RELEASE_DIR=/r sbatch --parsable ") and "--export" not in d
+    assert d.endswith(f" /r/x.sbatch | tee -a {tmp_path / 'j.txt'}")
+    m = command_line("markov2", args, ["TSFM_CLUSTER=markov2"], tmp_path / "j.txt")
+    assert m.startswith("sbatch ") and "--export=ALL,TSFM_CLUSTER=markov2 /r/x.sbatch" in m
+    with pytest.raises(ValueError):
+        command_line("denali", args, ["TSFM_X=a b"], tmp_path / "j.txt")

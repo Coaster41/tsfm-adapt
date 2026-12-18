@@ -47,6 +47,22 @@ SBATCH_FLAGS = {
                           f"--cpus-per-task={max(8, 2 * v.get('_pack', 1))}", f"--mem={max(48, 14 * v.get('_pack', 1))}G",
                           "--requeue"],
 }
+def command_line(cluster: str, args: list[str], env: list[str], jobids: Path) -> str:
+    """One paste line `sbatch ... <script> | tee -a <jobids>`; args ends with the script, env is VAR=value.
+    Denali: env as assignments before sbatch (sbatch's default --export=ALL passes them). An explicit
+    --export=ALL,VAR=value gets every task held "user env retrieval failed requeued held" there (12-17: test
+    214266 held, 214264 without --export ran). markov-2 keeps --export=ALL,...."""
+    q = lambda xs: " ".join(shlex.quote(x) for x in xs)
+    if cluster == "denali":
+        bad = [e for e in env if shlex.quote(e) != e or "=" not in e]
+        if bad:  # a quoted 'VAR=value' would be run as a command, not an assignment
+            raise ValueError(f"env assignments must be shell-safe: {bad}")
+        line = " ".join(env) + " " + q(args)
+    else:
+        line = q([*args[:-1], f"--export={','.join(['ALL', *env])}", args[-1]])
+    return line + f" | tee -a {shlex.quote(str(jobids))}"
+
+
 # Runner processes per GPU by default (lead 12-16: markov-2 packed k = 4; Denali k = 1 until the Pro 6000 is measured).
 DEFAULT_PACK = {"markov2": 4, "denali": 1}
 PACK_CLUSTERS = {"markov2"}
@@ -131,15 +147,14 @@ def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[
     rel_dir = nas_root / "releases" / rel
     k = int(sub.get("pack", 1))
     v = dict(settings_values, _partition=partition, _pack=k)
-    exports = ",".join([
-        "ALL", f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
-        f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}",
-        f"TSFM_PACK={k}"] + ([f"TSFM_EXECUTOR_MODULE={sub['executor_module']}"] if sub.get("executor_module") else []))
+    env = [f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
+           f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}",
+           f"TSFM_PACK={k}"] + ([f"TSFM_EXECUTOR_MODULE={sub['executor_module']}"] if sub.get("executor_module") else [])
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
             f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(elements(sub, indices), sub['throttle'] if throttle is None else throttle)}",
-            f"--output={jobs}/logs/%A_%a.out", "--open-mode=append", f"--export={exports}",
+            f"--output={jobs}/logs/%A_%a.out", "--open-mode=append",
             str(rel_dir / "scripts" / "slurm" / TEMPLATE[cluster])]
-    return " ".join(shlex.quote(a) for a in args) + f" | tee -a {shlex.quote(str(jobs / 'jobids.txt'))}"
+    return command_line(cluster, args, env, jobs / "jobids.txt")
 
 
 # ------------------------------------------------------------------------------------------- state
@@ -363,11 +378,11 @@ def main(argv=None) -> int:
         image = (nas.envs / "CURRENT").read_text().strip()
         sha = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())["sha256"]
         out_dir = nas.status / "checkenv"
-        args = ["sbatch", "--parsable", "--job-name=tsfm-checkenv", *SBATCH_FLAGS["denali"](v)[:-1], "--time=00:30:00",
-                f"--output={out_dir}/%j.out",
-                f"--export=ALL,TSFM_RELEASE_DIR={rel_dir},TSFM_IMAGE={image},TSFM_IMAGE_SHA256={sha}",
-                str(rel_dir / "scripts" / "slurm" / "denali_check_env.sbatch")]
-        line = " ".join(shlex.quote(x) for x in args) + f" | tee -a {shlex.quote(str(out_dir / 'jobids.txt'))}"
+        args = ["sbatch", "--parsable", "--job-name=tsfm-checkenv",
+                *[f for f in SBATCH_FLAGS["denali"](v) if f != "--requeue"], "--time=00:30:00",
+                f"--output={out_dir}/%j.out", str(rel_dir / "scripts" / "slurm" / "denali_check_env.sbatch")]
+        line = command_line("denali", args, [f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={image}",
+                                             f"TSFM_IMAGE_SHA256={sha}"], out_dir / "jobids.txt")
         (nas.jobs / "checkenv").mkdir(parents=True, exist_ok=True)
         text = ("# C2 Denali environment check: 1 GPU, <= 30 min (~0.5 GPU-h). Output: "
                 f"{out_dir}/<jobid>.out and .json\n{line}\n")

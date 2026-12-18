@@ -42,6 +42,11 @@ GRID_ORDER = (4096, 32768, 512, 64)
 TIME_MIN_H, TIME_MAX_H = 8, 23
 
 
+
+def _is_sbatch(ln: str) -> bool:
+    """A submit line: starts with sbatch, or with VAR=value assignments then sbatch (Denali, no --export)."""
+    return not ln.startswith("#") and re.match(r"^([A-Za-z_][A-Za-z0-9_]*=\S* )*sbatch ", ln) is not None
+
 def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
@@ -524,7 +529,7 @@ def finalize(a) -> int:
 # ========================================================================================= COMMANDS.md
 def gates_line(nas, gates: str, indices: list[int] | None = None) -> str:
     txt = (nas.jobs / gates / "submit.txt").read_text()
-    line = [ln for ln in txt.splitlines() if ln.startswith("sbatch ")][0]
+    line = [ln for ln in txt.splitlines() if _is_sbatch(ln)][0]
     if indices is not None:
         from tsfm_adapt.runner.submit import array_spec
         line = re.sub(r"--array=[^ ]+", f"--array={array_spec(indices, 8)}", line)
@@ -575,7 +580,7 @@ def write_commands(nas, *, gates: str, gj: dict, res: dict | None = None, summar
     if step3:
         L += ["What: timestral-123m × {mitbih, electricity_h} × {head, LoRA, full} × 4096 × seeds 0–2, real protocol, "
               "results under `$NAS_ROOT/bridge/denali/` (executor `tsfm_adapt.runner.bridge`).", "",
-              "```bash", [x for x in step3["bridge"].splitlines() if x.startswith("sbatch")][0], "```", "",
+              "```bash", [x for x in step3["bridge"].splitlines() if _is_sbatch(x)][0], "```", "",
               step3["bridge"].splitlines()[0], "",
               "Then on markov-2 (validation-based g only; pass = |Δg| ≤ 0.005 per cell and mean signed Δg within ±0.002):", "",
               "```bash", f"{M}.bridge compare   # -> $NAS_ROOT/bridge/BRIDGE_REPORT.md", "```", ""]
@@ -586,7 +591,7 @@ def write_commands(nas, *, gates: str, gj: dict, res: dict | None = None, summar
         L += ["Before: bridge compare PASS (or your decision), and the markov-2 bridge half moved out of `results/`:", "",
               "```bash", f"{M}.bridge relocate          # dry run: lists the moves", f"{M}.bridge relocate --apply  # needs your OK", "```", "",
               "What: 13 models, one array in priority order (4096 → 32768 → 512 → 64; Part 2 full FT first within a budget), %16.", "",
-              "```bash", [x for x in step3["grid"].splitlines() if x.startswith("sbatch")][0], "```", "",
+              "```bash", [x for x in step3["grid"].splitlines() if _is_sbatch(x)][0], "```", "",
               step3["grid"].splitlines()[0], "",
               "Check daily (markov-2): the monitor's report; `" + f"{M}.submit status {names['grid']}" + "`.", "",
               "Resubmit unfinished tasks (prints one Denali line naming only those indices):", "", "```bash",

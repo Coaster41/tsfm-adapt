@@ -116,7 +116,7 @@ def plan(a) -> int:
     from tsfm_adapt.finetune import protocol as P
     from tsfm_adapt.runner import bundles as bd
     from tsfm_adapt.runner import costmodel as cm
-    from tsfm_adapt.runner.submit import SBATCH_FLAGS, array_spec, hms
+    from tsfm_adapt.runner.submit import SBATCH_FLAGS, array_spec, command_line, hms
     from tsfm_adapt.settings import get_settings, load_settings
     s = get_settings()
     nas = s.nas
@@ -185,12 +185,12 @@ def plan(a) -> int:
     # bash-readable copy for the dispatcher (no Python on the host): "<task> <kind> <arg> <name>"
     (d / "gates.tsv").write_text("".join(f"{g['task']}\t{g['kind']}\t{g['arg'] or '-'}\t{g['name']}\n" for g in gates))
     v = load_settings("denali").values
-    exports = ",".join(["ALL", "TSFM_CLUSTER=denali", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={a.release}",
-                        f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={image}", f"TSFM_IMAGE_SHA256={sha}", "TSFM_PACK=1"])
+    env = ["TSFM_CLUSTER=denali", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={a.release}",
+           f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={image}", f"TSFM_IMAGE_SHA256={sha}", "TSFM_PACK=1"]
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS["denali"](v), f"--time={hms(TIME_LIMIT_S)}",
             f"--array={array_spec([g['task'] for g in gates], a.throttle)}", f"--output={d}/logs/%A_%a.out",
-            "--open-mode=append", f"--export={exports}", str(rel_dir / "scripts" / "slurm" / "denali_gates.sbatch")]
-    line = " ".join(shlex.quote(x) for x in args) + f" | tee -a {shlex.quote(str(d / 'jobids.txt'))}"
+            "--open-mode=append", str(rel_dir / "scripts" / "slurm" / "denali_gates.sbatch")]
+    line = command_line("denali", args, env, d / "jobids.txt")
     tot_h = sum(g["est_s_a5000"] for g in gates) / 3600
     worst_h = len(gates) * TIME_LIMIT_S / 3600
     text = (f"# {name}: {len(gates)} gate tasks (%{a.throttle} at once), release {a.release[:10]}, image {image};\n"
