@@ -15,6 +15,7 @@ Nothing here reads a test target: test windows are forecast from their contexts 
 from __future__ import annotations
 
 import datetime as dt
+import gc
 import json
 import math
 import os
@@ -408,6 +409,10 @@ def execute_run(spec: RunSpec, ctx: ExecContext) -> RunOutcome:
             sc.discard_staged(ctx.local_root, spec)
         return RunOutcome(spec.run_id, "failed", None, f"{type(e).__name__}: {e}"[:1000])
     finally:
+        # Free the run's model/optimizer before the next run in this process: reference cycles keep CUDA
+        # tensors alive until Python's cyclic GC runs, and empty_cache() alone cannot release live tensors
+        # (grid 12-17: toto2-313m reached 22.5 GiB live across runs and OOMed at k = 1 and k = 2).
+        gc.collect()
         if torch.cuda.is_available():
             torch.cuda.empty_cache()
 

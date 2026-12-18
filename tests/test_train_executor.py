@@ -455,6 +455,20 @@ def test_attempts_exhausted(env):
     assert execute_run(spec, env).outcome == "attempts_exhausted"
 
 
+def test_gc_between_runs(env, monkeypatch):
+    """Each run ends with a cyclic GC (memory held across runs, grid 12-17), also after a failure."""
+    from tsfm_adapt.finetune import run as R
+
+    calls = []
+    monkeypatch.setattr(R.gc, "collect", lambda *a: calls.append(1) or 0)
+    spec = rs.CellSpec("toy-1m", "toy", "lora", 64).sweep_runs()[0]
+    R.execute_run(spec, env)
+    assert calls
+    calls.clear()
+    monkeypatch.setattr(R, "_prepare", lambda *a: (_ for _ in ()).throw(RuntimeError("x")))
+    assert R.execute_run(spec, env).outcome == "failed" and calls
+
+
 def test_zs_attempts_held_by_concurrent_cells(env, monkeypatch):
     """Shared ZS run whose attempts are held by concurrent cells: wait for their DONE -> skipped_done."""
     import dataclasses
