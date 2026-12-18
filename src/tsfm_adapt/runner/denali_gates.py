@@ -323,6 +323,17 @@ def _windows(fd, C, n: int, seed: int = 0):
     return WindowSource(fd, C).batch(s, t)
 
 
+def _empty_cache() -> str:
+    """torch.cuda.empty_cache(); '' or the error it raised (a sticky CUDA error from an earlier kernel surfaces
+    here: 214270_1-3 lost the timing rows and the first error this way)."""
+    import torch
+    try:
+        torch.cuda.empty_cache()
+        return ""
+    except Exception as e:  # noqa: BLE001
+        return f"empty_cache: {type(e).__name__}: {e}"[:500]
+
+
 def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
     """~100 real training steps per method at C 512 and C 2048 (real windows, batch 32, the method's
     precision, AdamW, clip 1.0): s/step (median, p90), peak memory. Plus inference s/window at
@@ -381,9 +392,11 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
             except Exception as e:  # noqa: BLE001
                 r["error"] = f"{type(e).__name__}: {e}"[:500]
                 ok = False
-            if cuda:
-                torch.cuda.empty_cache()
             rows.append(r)
+            if cuda and (err := _empty_cache()):  # a sticky CUDA error poisons the process: keep the rows so far
+                r.setdefault("error", err)
+                return {"pass": False, "train": rows, "inference": inf, "steps": steps, "warmup": TIMING_WARMUP,
+                        "aborted": f"CUDA context unusable after {model} {meth} C{C} (first error kept in its row)"}
     eb = eval_batch or P.eval_batch(model, 2048)
     for C in (512, 2048):
         fd = _fd(TIMING_DATASETS[C])
@@ -409,8 +422,10 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
         except Exception as e:  # noqa: BLE001
             inf.append({"model": model, "C": C, "error": f"{type(e).__name__}: {e}"[:500]})
             ok = False
-        if cuda:
-            torch.cuda.empty_cache()
+        if cuda and (err := _empty_cache()):
+            inf.append({"model": model, "C": C, "error": err})
+            return {"pass": False, "train": rows, "inference": inf, "steps": steps, "warmup": TIMING_WARMUP,
+                    "aborted": f"CUDA context unusable after inference C{C}"}
     return {"pass": ok, "train": rows, "inference": inf, "steps": steps, "warmup": TIMING_WARMUP}
 
 

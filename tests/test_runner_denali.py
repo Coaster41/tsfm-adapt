@@ -162,3 +162,24 @@ def test_command_line_denali_has_no_export(tmp_path):
     assert m.startswith("sbatch ") and "--export=ALL,TSFM_CLUSTER=markov2 /r/x.sbatch" in m
     with pytest.raises(ValueError):
         command_line("denali", args, ["TSFM_X=a b"], tmp_path / "j.txt")
+
+
+def test_gate_timing_keeps_first_error_when_cuda_context_dies(monkeypatch):
+    """214270_1-3 (chronos3 on the RTX PRO 6000): a sticky CUDA error surfaced in empty_cache() outside the try,
+    so the timing part lost its rows and the original error. Now the row with the first error is kept."""
+    import torch
+
+    def boom(*a, **k):
+        raise RuntimeError("first error")
+
+    def sticky():
+        raise RuntimeError("CUDA error: an illegal memory access was encountered")
+
+    monkeypatch.setattr(dg, "_fd", lambda ds: object())
+    monkeypatch.setattr(dg, "_load", boom)
+    monkeypatch.setattr(torch.cuda, "empty_cache", sticky)
+    monkeypatch.setattr("tsfm_adapt.finetune.runloop.setup_determinism", lambda: None)
+    r = dg.gate_timing("chronos3-25m", "cuda", 1024)
+    assert r["pass"] is False and "aborted" in r and len(r["train"]) == 1
+    assert r["train"][0]["error"] == "RuntimeError: first error" and r["train"][0]["method"] == "head"
+    assert dg._empty_cache().startswith("empty_cache: RuntimeError: CUDA error")
