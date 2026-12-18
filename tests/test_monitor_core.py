@@ -229,3 +229,16 @@ def test_default_budget_alarm_below_denali_credits():
     """Coen 12-18: $1,000 Denali credits until ~12-28; the monitor's default alarm must fire before they run out."""
     from tsfm_adapt.monitor.core import BUDGET_USD
     assert BUDGET_USD == 850.0 and BUDGET_USD < 1000.0
+
+
+def test_not_started_skips_gates_submissions(tmp_path):
+    """Gates submissions run chosen tasks only (e.g. one task of nine); the rest never start by design."""
+    nas = tmp_path
+    _sub(nas)
+    (nas / "jobs" / "denali-a" / "gates.tsv").write_text("0\tenv\t-\n")
+    jf = nas / "jobs" / "denali-a" / "jobids.txt"
+    jf.write_text("123\n")
+    old = (T0 - dt.timedelta(hours=7)).timestamp()
+    os.utime(jf, (old, old))
+    al = _mon(nas, T0).poll()
+    assert not any(a.kind == "not_started" for a in al)

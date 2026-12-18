@@ -211,7 +211,7 @@ class Monitor:
         # submitted but never started
         for name, (sub, tasks) in subs.items():
             jf = self.nas / "jobs" / name / "jobids.txt"
-            if not jf.exists():
+            if not jf.exists() or self.is_gates(name):  # gates submit chosen tasks on purpose; check_gates covers them
                 continue
             age_h = (self.now.timestamp() - jf.stat().st_mtime) / 3600
             started = {e.get("bundle") for e in evs if e.get("submission") == name and e["event"] == "start"}
