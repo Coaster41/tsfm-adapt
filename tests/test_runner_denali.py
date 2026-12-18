@@ -4,6 +4,7 @@ finalize of results, bridge compare on a toy root."""
 from __future__ import annotations
 
 import json
+import os
 import re
 import math
 from pathlib import Path
@@ -244,3 +245,28 @@ def test_cublas_workspace_is_denali_only():
     assert job.index(guard) < job.index("env | grep -E")
     src = (root.parents[1] / "src" / "tsfm_adapt" / "finetune" / "run.py").read_text()
     assert 'os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")' in src
+
+
+def test_seq_variants_replay_timing_with_empty_cache_modes(monkeypatch):
+    """214390: every variant passed in a fresh process, so the chronos3 fault needs the timing sequence; the seq
+    variants replay it with empty_cache on / off / after a synchronize."""
+    import torch
+    seen = {}
+
+    def fake_timing(model, device, eb):
+        seen["mode"] = os.environ["TSFM_GATES_EMPTY_CACHE"]
+        return {"pass": False, "train": [{"method": "head", "C_nominal": 2048, "error": "CUBLAS"}], "inference": [],
+                "aborted": "x"}
+
+    monkeypatch.setattr(dg, "gate_timing", fake_timing)
+    monkeypatch.delenv("TSFM_GATES_EMPTY_CACHE", raising=False)
+    for v, mode in dg.SEQ_MODES.items():
+        r = dg.variant_run("chronos3-25m", v, "cuda")
+        assert seen["mode"] == mode and r["error"] == "CUBLAS" and r["rows"] == ["head@2048"] and r["pass"] is False
+    calls = []
+    monkeypatch.setattr(torch.cuda, "empty_cache", lambda: calls.append("e"))
+    monkeypatch.setattr(torch.cuda, "synchronize", lambda: calls.append("s"))
+    for mode, want in (("off", []), ("on", ["e"]), ("sync", ["s", "e"])):
+        calls.clear()
+        monkeypatch.setenv("TSFM_GATES_EMPTY_CACHE", mode)
+        assert dg._empty_cache() == "" and calls == want

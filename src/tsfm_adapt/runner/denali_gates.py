@@ -325,10 +325,17 @@ def _windows(fd, C, n: int, seed: int = 0):
 
 def _empty_cache() -> str:
     """torch.cuda.empty_cache(); '' or the error it raised (a sticky CUDA error from an earlier kernel surfaces
-    here: 214270_1-3 lost the timing rows and the first error this way)."""
+    here: 214270_1-3 lost the timing rows and the first error this way). TSFM_GATES_EMPTY_CACHE (diagnostic):
+    'off' = gc.collect() only, 'sync' = synchronize first; default 'on'."""
+    import gc
     import torch
+    mode = os.environ.get("TSFM_GATES_EMPTY_CACHE", "on")
     try:
-        torch.cuda.empty_cache()
+        gc.collect()
+        if mode == "sync":
+            torch.cuda.synchronize()
+        if mode != "off":
+            torch.cuda.empty_cache()
         return ""
     except Exception as e:  # noqa: BLE001
         return f"empty_cache: {type(e).__name__}: {e}"[:500]
@@ -431,7 +438,9 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
     return {"pass": ok, "train": rows, "inference": inf, "steps": steps, "warmup": TIMING_WARMUP}
 
 
-VARIANTS = ("base", "fp32", "plain_only", "ups_only", "ups_dup", "efficient_attn", "eval_nograd")
+VARIANTS = ("base", "fp32", "plain_only", "ups_only", "ups_dup", "efficient_attn", "eval_nograd",
+            "seq_empty", "seq_noempty", "seq_sync_empty")
+SEQ_MODES = {"seq_empty": "on", "seq_noempty": "off", "seq_sync_empty": "sync"}
 
 
 def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
@@ -439,6 +448,13 @@ def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
     with one thing changed; run in its own process (a sticky CUDA error ends the process, not the experiment).
     Batches are split into rows that the model upsamples (stripped length <= 1024) and plain rows, as the
     Chronos-3 adapter does."""
+    if variant in SEQ_MODES:  # the timing gate's own sequence (C 512 head/LoRA/full, then C 2048) in this process
+        os.environ["TSFM_GATES_EMPTY_CACHE"] = SEQ_MODES[variant]
+        os.environ.setdefault("TSFM_GATES_TIMING_STEPS", "5")
+        r = gate_timing(model, device, None)
+        err = next((x.get("error") for x in r["train"] + r["inference"] if x.get("error")), None)
+        return {"variant": variant, "pass": r["pass"], "error": err, "aborted": r.get("aborted"),
+                "rows": [f"{x.get('method', 'inf')}@{x.get('C_nominal', x.get('C'))}" for x in r["train"] + r["inference"]]}
     import torch
     from tsfm_adapt.contracts.runspec import BATCH_SIZE
     from tsfm_adapt.finetune import protocol as P
@@ -491,7 +507,8 @@ def gate_variants(model: str, device: str, work: Path) -> dict:
     """Diagnostic (opt-in part ``variants``): which change makes the failing case run. Not a gate: pass = ran."""
     import subprocess
     rows = []
-    for v in VARIANTS:
+    sel = [v for v in os.environ.get("TSFM_GATES_VARIANTS", "").split(",") if v] or list(VARIANTS)
+    for v in sel:
         t0 = time.time()
         p = subprocess.run([sys.executable, "-m", "tsfm_adapt.runner.denali_gates", "variant", "--model", model,
                             "--variant", v, "--device", device], capture_output=True, text=True, timeout=1800)
