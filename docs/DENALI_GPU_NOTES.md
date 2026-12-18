@@ -40,4 +40,4 @@ and every other package are unchanged: `container/denali_lock.py` writes `requir
 differs from the validated lock in `nvidia-cublas` only (tested), and `container/build.sh --publish-side`
 publishes it without touching `envs/CURRENT`, so markov-2 is unaffected. Next fallback: torch 2.16.0.
 
-The Chronos-3 parity misses for 46m/156m (ilinet) are tolerance misses, not crashes: a separate numerical item.
+The Chronos-3 parity misses on ilinet C 512 are tolerance misses, not crashes: on the cuBLAS 13.11 image (gates 214528, 214590) all three sizes pass probe/determinism/timing, and the ilinet bf16 misses are integer-rounding flips. Accepted by Coen 12-18 as a Denali deviation; evidence in docs/FREEZE_TRAINING.md (Denali addendum).

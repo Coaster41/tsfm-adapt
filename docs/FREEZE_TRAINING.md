@@ -95,3 +95,18 @@ submissions take `envs/CURRENT.denali`; markov-2 keeps `envs/CURRENT` (`bundles.
 
 Consequence: Denali GEMMs may round differently from markov-2 (different cuBLAS kernels / workspace); the code path and
 protocol are identical. Submissions written before the switch keep their recorded image on resubmit.
+
+### Denali deviation: Chronos-3 parity on ilinet C 512 (accepted by Coen 12-18)
+Gate G-parity criterion `run_forecast_rel_p99 <= 0.05` (bf16 on the Pro 6000 vs fp32 on CPU) is unchanged and still
+fails for chronos3 on ilinet C 512 / H 8 (n = 174 validation windows, 131 of them all-integer). Diagnostic beside the
+criterion (gates `dn-gates-31598e1-pardiag`, job 214590, image `tsfm-ea511d14fe78.sif`):
+
+| Model | p99 (gated) | p99 before integer rounding | windows over 0.05 | of which exact 1-unit rounding flips |
+|---|---|---|---|---|
+| chronos3-25m | 0.056 | 0.019 | 2 | 2 |
+| chronos3-46m | 0.088 | 0.031 | 6 | 5 (one window 0.086 before rounding) |
+| chronos3-156m | 0.051 | 0.017 | 2 | 2 |
+
+C 2048 / H 48 passes for all three; fp32 forecast parity <= 0.0006 and validation-loss parity <= 0.0004 everywhere.
+The misses come from the Chronos-3 adapter rounding all-integer series: bf16 rounding moves a few small counts by one
+unit. Recorded as a Denali deviation (bf16 rounding), not a code difference.
