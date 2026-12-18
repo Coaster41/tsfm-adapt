@@ -48,6 +48,9 @@ COMPILE=$(bash "$NC" mkdir compile "${TSFM_IMAGE_SHA256:0:16}-$(printf '%s' "$TS
 ENVF=$LOCAL_SCRATCH/jobs/$(tsfm_job_key)/apptainer.env
 envline() { local v=$2; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\$/\\\$}; v=${v//\`/\\\`}; printf '%s="%s"\n' "$1" "$v"; }
 mkdir -p "$(dirname "$ENVF")"
+# The cuBLAS workspace passes only on Denali (denali.env, docs/DENALI_GPU_NOTES.md); elsewhere run.py's ':4096:8'
+# applies, whatever the submitting shell had set.
+[[ ${TSFM_CLUSTER:-} == denali ]] || unset CUBLAS_WORKSPACE_CONFIG
 {
   env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|CUBLAS_WORKSPACE_CONFIG|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|PACK|SMOKE_[A-Z]+))=' |
     while IFS='=' read -r k v; do envline "$k" "$v"; done

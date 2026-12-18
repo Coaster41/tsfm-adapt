@@ -232,5 +232,15 @@ def test_cublas_workspace_is_denali_only():
     for f in ("grid_job.sh", "denali_gates.sh"):
         allow = re.search(r"env \| grep -E '([^']+)'", (root / f).read_text()).group(1)
         assert re.match(allow, "CUBLAS_WORKSPACE_CONFIG=:32768:2"), f
+    # markov2 (grid_job.sh via grid_markov2.sbatch, --export=ALL): a value from the submitting shell must not pass
+    import subprocess
+    job = (root / "grid_job.sh").read_text()
+    guard = next(ln for ln in job.splitlines() if "unset CUBLAS_WORKSPACE_CONFIG" in ln)
+    for cl, want in (("markov2", ""), ("denali", ":32768:2")):
+        out = subprocess.run(["bash", "-c", f'{guard}; printf %s "${{CUBLAS_WORKSPACE_CONFIG:-}}"'], capture_output=True,
+                             text=True, env={"PATH": "/usr/bin:/bin", "TSFM_CLUSTER": cl,
+                                             "CUBLAS_WORKSPACE_CONFIG": ":32768:2"}).stdout
+        assert out == want, cl
+    assert job.index(guard) < job.index("env | grep -E")
     src = (root.parents[1] / "src" / "tsfm_adapt" / "finetune" / "run.py").read_text()
     assert 'os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")' in src
