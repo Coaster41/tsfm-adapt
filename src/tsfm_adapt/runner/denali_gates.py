@@ -639,17 +639,23 @@ def _devices(ad) -> dict:
 
 def _sysinfo() -> dict:
     """Node load, CPUs this process may use, and the job cgroup's memory use/limit and major faults."""
-    out = {"loadavg": os.getloadavg(), "cpus": len(os.sched_getaffinity(0))}
+    import torch
+    out = {"loadavg": os.getloadavg(), "cpus": len(os.sched_getaffinity(0)), "torch_threads": torch.get_num_threads(),
+           "torch_interop_threads": torch.get_num_interop_threads(), "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS"),
+           "SLURM_CPUS_PER_TASK": os.environ.get("SLURM_CPUS_PER_TASK"), "threads_in_process": len(os.listdir("/proc/self/task"))}
     cg = Path("/sys/fs/cgroup")
     try:
         rel = Path("/proc/self/cgroup").read_text().strip().split("::")[-1].lstrip("/")
         d = cg / rel
-        for f in ("memory.current", "memory.max", "memory.swap.current"):
+        for f in ("memory.current", "memory.max", "memory.swap.current", "cpu.max", "cpuset.cpus.effective"):
             if (d / f).exists():
                 out[f] = (d / f).read_text().strip()
         if (d / "memory.stat").exists():
             st = dict(l.split() for l in (d / "memory.stat").read_text().splitlines())
             out.update({k: st.get(k) for k in ("anon", "file", "pgmajfault", "workingset_refault_file")})
+        if (d / "cpu.stat").exists():  # CFS throttling (lead 12-18: quota vs threads)
+            cs = dict(l.split() for l in (d / "cpu.stat").read_text().splitlines())
+            out.update({f"cpu_{k}": cs.get(k) for k in ("usage_usec", "nr_periods", "nr_throttled", "throttled_usec")})
     except Exception as e:  # noqa: BLE001
         out["cgroup_error"] = repr(e)
     return out
@@ -702,6 +708,7 @@ def gate_l1probe(model: str, device: str, work: Path) -> dict:
         ids = ids[:n]
         # 214593: pool 5-6 ms/window on Denali vs 0.01 on markov-2. Cold vs warm page cache vs RAM, and where
         # the files live (fs type), separate I/O from CPU.
+        r["sys_start"] = _sysinfo()
         r["fs"] = {k: _fstype(v) for k, v in (("work", work), ("nas", nas),
                                               ("cache_root", Path(os.environ.get("CACHE_ROOT", "/nonexistent"))),
                                               ("local_scratch", Path(os.environ.get("LOCAL_SCRATCH", "/nonexistent"))))}
