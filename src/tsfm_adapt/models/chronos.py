@@ -119,6 +119,9 @@ class Chronos3Adapter(_ChronosAdapter):
     # sum/max/min); the text projector and row tags only with text inputs (without text the
     # model uses its learned no-text token, which is trained).
     outside_forecast_graph = (r"^aggregation_head\.", r"^text\.(projector|tags)\.")
+    # Round forecasts of all-integer series (the pipeline's behaviour). Only the Denali parity diagnostic turns
+    # it off, to compare forecasts before rounding (12-18); every run keeps the default.
+    integer_rounding = True
 
     def _upsampled(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         """``Chronos3Pipeline._predict_upsampled`` with ``_upsampled_rows`` for singleton groups."""
@@ -159,8 +162,9 @@ class Chronos3Adapter(_ChronosAdapter):
         observed = context.nan_to_num(nan=0.0)
         nonnegative = (observed >= 0).all(dim=-1)[:, None, None]
         prediction = torch.where(nonnegative, prediction.clamp(min=0), prediction)
-        integer = (observed == observed.round()).all(dim=-1)[:, None, None]
-        prediction = torch.where(integer, prediction + (prediction.round() - prediction).detach(), prediction)
+        if self.integer_rounding:
+            integer = (observed == observed.round()).all(dim=-1)[:, None, None]
+            prediction = torch.where(integer, prediction + (prediction.round() - prediction).detach(), prediction)
         all_missing = ~torch.isfinite(context).any(dim=-1)[:, None, None]
         prediction = torch.where(all_missing, torch.zeros_like(prediction), prediction)
         return self._select(prediction)

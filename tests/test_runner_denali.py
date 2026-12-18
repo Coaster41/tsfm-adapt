@@ -350,3 +350,36 @@ def test_image_split_denali_pointer(tmp_path, monkeypatch):
     rl = sm.sbatch_line(d_before, nas, settings.load_settings("denali").values, [0])
     assert f"TSFM_IMAGE=img.sif TSFM_IMAGE_SHA256={'ab' * 32}" in rl and "den.sif" not in rl
     settings.get_settings.cache_clear()
+
+
+def test_parity_rounding_diagnostic(monkeypatch):
+    """12-18: beside the unchanged parity criterion, count misses that are whole-unit rounding flips and measure
+    the p99 before rounding (adapters with ``integer_rounding``); the flag is restored afterwards."""
+    import numpy as np
+    n, H = 10, 4
+    ctx = np.tile(np.arange(8, dtype=np.float32), (n, 1))
+    q_cpu = np.full((n, H, 3), 4.0, np.float32)
+    qrun = q_cpu.copy()
+    qrun[0, 0, 0] = 5.0      # a 1-unit flip: rel 0.25
+    qrun[1, 0, 0] = 6.0      # a 2-unit miss
+    calls = []
+
+    class A:
+        integer_rounding = True
+
+    def fake_predict(a, c, h, bf16, b):
+        calls.append(a.integer_rounding)
+        return q_cpu + (0.01 if a is gpu else 0.0)
+    monkeypatch.setattr("tsfm_adapt.finetune.runloop.predict", fake_predict)
+    gpu, cpu = A(), A()
+    d = dg._rounding_diag("chronos3-25m", gpu, cpu, ctx, H, True, q_cpu, qrun)
+    assert d["integer_windows"] == n and d["windows_over_tol"] == 2 and d["windows_over_tol_one_unit_flip"] == 1
+    assert calls == [False, False] and gpu.integer_rounding and cpu.integer_rounding
+    assert d["run_forecast_rel_p99_prerounding"] == pytest.approx(0.01 / 4, rel=1e-3)
+    d = dg._rounding_diag("moirai2-11m", object(), object(), ctx, H, True, q_cpu, qrun)  # no flag: counts only
+    assert "run_forecast_rel_p99_prerounding" not in d and d["windows_over_tol"] == 2
+
+
+def test_chronos3_integer_rounding_flag_default_on():
+    from tsfm_adapt.models.chronos import Chronos3Adapter, Chronos2Adapter
+    assert Chronos3Adapter.integer_rounding is True and not hasattr(Chronos2Adapter, "integer_rounding")

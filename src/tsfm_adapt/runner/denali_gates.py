@@ -220,6 +220,43 @@ def _load(model: str, device: str, fd):
     return a, min(fd.C, max_context(a) or fd.C)
 
 
+def _rel_errs(x, ref):
+    """Per-window max|x - ref| / s_w (see ``_rel_err``)."""
+    import numpy as np
+    n = len(ref)
+    d = np.abs(x - ref).reshape(n, -1)
+    s = np.abs(ref).reshape(n, -1).max(1)
+    s[~np.isfinite(s) | (s == 0)] = 1.0
+    return d.max(1) / s
+
+
+def _rounding_diag(model: str, gpu, cpu, ctx, H: int, bf16: bool, q_cpu, qrun) -> dict:
+    """Parity diagnostic for adapters that round all-integer series (Chronos-3), reported beside the unchanged
+    criterion (12-18, lead: no criterion swap): the run-precision p99 before rounding, and how many windows over
+    the p99 tolerance miss only by whole-unit rounding flips (both forecasts integer, max |diff| == 1)."""
+    import numpy as np
+    from tsfm_adapt.finetune.runloop import predict
+    tol = PARITY_TOL["run_forecast_rel_p99"]
+    e = _rel_errs(qrun, q_cpu)
+    miss = e > tol
+    d = np.abs(qrun - q_cpu).reshape(len(e), -1)
+    whole = (np.abs(qrun - np.round(qrun)) < 1e-4).reshape(len(e), -1).all(1) & \
+            (np.abs(q_cpu - np.round(q_cpu)) < 1e-4).reshape(len(e), -1).all(1)
+    flip = miss & whole & (np.abs(d.max(1) - 1.0) < 1e-4)
+    c = np.nan_to_num(ctx)  # the adapter's rule: every observed context value is a whole number
+    out = {"integer_windows": int((c == np.round(c)).all(1).sum()),
+           "windows_over_tol": int(miss.sum()), "windows_over_tol_one_unit_flip": int(flip.sum())}
+    if hasattr(gpu, "integer_rounding"):
+        gpu.integer_rounding = cpu.integer_rounding = False
+        try:
+            pc, pr = predict(cpu, ctx, H, False, 16), predict(gpu, ctx, H, bf16, 16)
+        finally:
+            gpu.integer_rounding = cpu.integer_rounding = True
+        out["run_forecast_rel_p99_prerounding"] = _rel_err(pr, pc, 0.99)
+        out["run_forecast_rel_max_prerounding"] = _rel_err(pr, pc)
+    return out
+
+
 def _rel_err(x, ref, q: float | None = None) -> float:
     """Per window max|x - ref| / s_w, s_w = max|ref| of the window (the M10 forecast scale); max over windows
     (q None) or its q-quantile."""
@@ -264,6 +301,7 @@ def gate_parity(model: str, device: str) -> dict:
              "fp32_val_rel": abs(v32 - v_cpu) / max(abs(v_cpu), 1e-12),
              "run_val_rel": abs(vrun - v_cpu) / max(abs(v_cpu), 1e-12), "val_cpu": v_cpu, "val_gpu_run": vrun}
         r["pass"] = r["finite"] and all(r[k] <= PARITY_TOL[k] for k in PARITY_TOL)
+        r["diagnostic"] = _rounding_diag(model, gpu, cpu, ctx, fd.H, run_bf16, q_cpu, qrun)  # beside, not in, pass
         ok &= r["pass"]
         rows.append(r)
         del cpu, gpu
@@ -572,6 +610,120 @@ def variant_cmd(a) -> int:
     return 0 if r["pass"] else 1
 
 
+def _gpu_util_sampler(stop, out: list, period: float = 0.5) -> None:
+    """nvidia-smi utilization.gpu (%) of this job's GPU every ``period`` s until ``stop`` is set."""
+    import subprocess
+    while not stop.wait(period):
+        try:
+            r = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used", "--format=csv,noheader,nounits"],
+                               capture_output=True, text=True, timeout=5)
+            out.append(r.stdout.strip().splitlines()[0])
+        except Exception:  # noqa: BLE001
+            return
+
+
+def _devices(ad) -> dict:
+    """Where the adapter's tensors live: parameters, buffers, and plain tensor attributes of submodules (which
+    .to(device) does not move)."""
+    import torch
+    stray = {}
+    for name, mod in ad.module.named_modules():
+        for k, v in vars(mod).items():
+            if isinstance(v, torch.Tensor) and not k.startswith("_"):
+                stray[f"{name}.{k}" if name else k] = str(v.device)
+    return {"adapter_device": str(ad.device),
+            "param_devices": sorted({str(p.device) for p in ad.module.parameters()}),
+            "buffer_devices": sorted({str(b.device) for b in ad.module.buffers()}),
+            "stray_tensor_attrs": stray}
+
+
+def gate_l1probe(model: str, device: str, work: Path) -> dict:
+    """Diagnostic (12-18: moirai2-11m zs_l1 took 12-19 ms/window on Denali vs ~0.4 ms in the cost model): the
+    zs_l1 path of run.py phase by phase on the first TSFM_GATES_L1_N (8192) ids of zs_l1_ids, for the datasets in
+    TSFM_GATES_L1_DATASETS (boom): window assembly from a node-local copy (as the runner reads) and from the NAS,
+    predict (H2D, forward, D2H) with GPU utilization sampled, a profiler table of one batch, tensor devices.
+    Timings only: no forecasts or metrics are kept."""
+    import shutil
+    import threading
+    import numpy as np
+    import torch
+    from tsfm_adapt.finetune import protocol as P
+    from tsfm_adapt.finetune.frozen_windows import WindowSource
+    from tsfm_adapt.finetune.run import load, max_context
+    from tsfm_adapt.finetune.runloop import predict
+    n = int(os.environ.get("TSFM_GATES_L1_N", "8192"))
+    out = {"pass": True, "datasets": {}}
+    for ds in os.environ.get("TSFM_GATES_L1_DATASETS", "boom").split(","):
+        r = out["datasets"][ds] = {}
+        nas = _settings().nas.root
+        local = work / "l1data"
+        for area in ("processed", "frozen"):
+            t0 = time.perf_counter()
+            shutil.copytree(nas / "data" / area / ds, local / "data" / area / ds, dirs_exist_ok=True)
+            r[f"copy_{area}_s"] = round(time.perf_counter() - t0, 2)
+        fd_nas, fd = _fd(ds), _fd(ds, nas_root=local)
+        t0 = time.perf_counter()
+        a = load(model, device, fd, fd.C)
+        sync = torch.cuda.synchronize if device == "cuda" else (lambda: None)
+        sync()
+        r["load_s"] = round(time.perf_counter() - t0, 2)
+        r.update(_devices(a))
+        C = min(fd.C, max_context(a) or fd.C)
+        eb = P.eval_batch(model, C)
+        bf16 = P.cell_precision(model, "zs") == "bf16"
+        ids = fd.zs_l1_ids()
+        r.update(C=C, H=fd.H, eval_batch=eb, bf16=bf16, n_l1_total=int(len(ids)), n=min(n, len(ids)))
+        ids = ids[:n]
+        for tag, f in (("local", fd), ("nas", fd_nas)):
+            src = WindowSource(f, C)
+            t0 = time.perf_counter()
+            for i in range(0, len(ids), 4096):
+                c, _ = src.pool(ids[i: i + 4096])
+            r[f"pool_{tag}_ms_per_win"] = round((time.perf_counter() - t0) / len(ids) * 1e3, 4)
+        src = WindowSource(fd, C)
+        c, _ = src.pool(ids[:4096])
+        predict(a, c[:eb], fd.H, bf16, eb)  # warm-up
+        sync()
+        util, stop = [], threading.Event()
+        th = threading.Thread(target=_gpu_util_sampler, args=(stop, util), daemon=True)
+        th.start()
+        t0 = time.perf_counter()
+        predict(a, c, fd.H, bf16, eb)
+        sync()
+        r["predict_ms_per_win"] = round((time.perf_counter() - t0) / len(c) * 1e3, 4)
+        stop.set()
+        th.join(2)
+        r["gpu_util_samples"] = util[:60]
+        # forward only on device-resident input (no H2D/D2H), and the per-op split of one batch
+        x = torch.from_numpy(c[:eb]).to(a.device)
+        a.module.eval()
+        with torch.no_grad(), torch.autocast(a.device.type, torch.bfloat16, enabled=bf16):
+            sync()
+            t0 = time.perf_counter()
+            for _ in range(5):
+                a.forward(x, fd.H)
+            sync()
+            r["forward_only_ms_per_win"] = round((time.perf_counter() - t0) / (5 * len(x)) * 1e3, 4)
+            acts = [torch.profiler.ProfilerActivity.CPU] + ([torch.profiler.ProfilerActivity.CUDA] if device == "cuda" else [])
+            with torch.profiler.profile(activities=acts) as prof:
+                a.forward(x, fd.H)
+                sync()
+        ka = prof.key_averages()
+        r["profile_self_cpu_ms"] = round(sum(e.self_cpu_time_total for e in ka) / 1e3, 2)
+        r["profile_self_device_ms"] = round(sum(getattr(e, "self_device_time_total", 0) or 0 for e in ka) / 1e3, 2)
+        r["profile_top_cpu"] = [(e.key, round(e.self_cpu_time_total / 1e3, 2), e.count)
+                                for e in sorted(ka, key=lambda e: -e.self_cpu_time_total)[:12]]
+        r["profile_top_device"] = [(e.key, round((getattr(e, "self_device_time_total", 0) or 0) / 1e3, 2), e.count)
+                                   for e in sorted(ka, key=lambda e: -(getattr(e, "self_device_time_total", 0) or 0))[:8]]
+        r["profile_cpu_ops_on_cpu_device"] = sum(1 for e in ka if "cpu" in str(getattr(e, "device_type", "")).lower()
+                                                 and e.key.startswith("aten::") and e.self_cpu_time_total > 1000)
+        del a, x
+        if device == "cuda":
+            torch.cuda.empty_cache()
+        shutil.rmtree(local / "data", ignore_errors=True)
+    return out
+
+
 def model_cmd(a) -> int:
     import torch
     res = {"model": a.model, "utc_start": _now(), "host": os.uname().nodename, "parts": {}}
@@ -591,8 +743,9 @@ def model_cmd(a) -> int:
              "determinism": lambda: gate_determinism(a.model, device, work, a.det_steps),
              "probe": lambda: gate_probe(a.model),
              "timing": lambda: gate_timing(a.model, device, (res["parts"].get("probe") or {}).get("proposed_eval_batch")),
-             "variants": lambda: gate_variants(a.model, device, work)}
-    for p in ("probe", "parity", "determinism", "timing", "variants"):  # probe first: timing uses its batch
+             "variants": lambda: gate_variants(a.model, device, work),
+             "l1probe": lambda: gate_l1probe(a.model, device, work)}
+    for p in ("probe", "parity", "determinism", "timing", "variants", "l1probe"):  # probe first: timing uses its batch
         if p not in parts:
             continue
         t0 = time.time()
