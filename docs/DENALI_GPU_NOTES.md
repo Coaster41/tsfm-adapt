@@ -19,3 +19,25 @@ release d605665) is unchanged by anything here.
   by the 32 MiB workspace (214366). C 512 (every row upsampled) and the runner's ilinet cells pass.
 - The failing batches mix plain rows with a single upsampled row (a B = 1 sub-batch); group attention runs
   m = n = 1 bmm. Diagnostic: gate part `variants` (dn-gates-d76409b-c3var).
+
+## Chronos-3: cuBLAS faults after the first model in a process (2026-12-18)
+
+Gates 214406, 214414 and 214517 (denali-1; the earlier timing failures were on denali-1/2/3):
+
+- Chronos-3 **head** training at **C 2048** faults inside cuBLAS bf16 GEMMs (an `nn.Linear` of the encoder:
+  `cudaErrorIllegalAddress`, or `CUBLAS_STATUS_INTERNAL_ERROR` in `cublasGemmEx`) whenever it is **not the first
+  model loaded in the process**: after head, LoRA or full at C 512, or after head at C 2048 itself.
+  As the first model in the process the same rows on the same windows pass (head, LoRA and full at C 2048).
+- With `PYTORCH_NO_CUDA_MEMORY_CACHING=1` and `CUDA_LAUNCH_BLOCKING=1` the fault is in the GEMM itself, on memory
+  freshly allocated by the driver: no earlier out-of-bounds write.
+- Not fixed by cuBLASLt (`preferred_blas_library`), by turning off bf16 reduced-precision reduction, by
+  `torch.cuda.empty_cache()` on/off/synced, or by the larger cuBLAS workspace (which fixed tirex2).
+- Not one bad GPU: three nodes. Not Chronos-3's Triton kernel or fused norms: those run only with grad off.
+- Production packs several cells per process (`TSFM_PACK=1`), so the grid would hit it.
+
+Fix under test: a **Denali-only image** with the newer cuBLAS (13.4.1.3 -> 13.11.0.59). Torch (2.15.0), the code
+and every other package are unchanged: `container/denali_lock.py` writes `requirements.denali.lock`, which
+differs from the validated lock in `nvidia-cublas` only (tested), and `container/build.sh --publish-side`
+publishes it without touching `envs/CURRENT`, so markov-2 is unaffected. Next fallback: torch 2.16.0.
+
+The Chronos-3 parity misses for 46m/156m (ilinet) are tolerance misses, not crashes: a separate numerical item.

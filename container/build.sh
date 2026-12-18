@@ -4,6 +4,9 @@
 #   container/build.sh            # build into $BUILD_DIR/tsfm.sif
 #   container/build.sh --publish  # ... then copy to $NAS_ROOT/envs/tsfm-<sha12>.sif (+ .json) and set envs/CURRENT
 #   container/build.sh --publish-only   # publish the last build (after testing it) without rebuilding
+#   TSFM_LOCK=requirements.denali.lock BUILD_DIR=... container/build.sh --publish-side
+#                                 # a cluster-specific image: published to envs/ but envs/CURRENT untouched
+#                                 # (gates/submissions select it with --image); see container/denali_lock.py
 #
 # Inputs (all pinned): container/requirements.lock (hash-checked `uv pip freeze` of the validated venv),
 # ubuntu:24.04 by digest, uv-managed CPython $PYVER, and `git archive` of uni2ts / Kairos / granite-tsfm
@@ -17,6 +20,8 @@ UNI2TS_REPO=${UNI2TS_REPO:-$(dirname "$UNI2TS_SRC")}; UNI2TS_COMMIT=e87a74a
 KAIROS_REPO=${KAIROS_REPO:-$KAIROS_SRC};               KAIROS_COMMIT=16eb4b9
 GRANITE_REPO=${GRANITE_REPO:-/scratch/ctadler/src_ext/granite-tsfm}; GRANITE_COMMIT=4033eae
 UV=${UV:-$(command -v uv || echo "$HOME/.local/bin/uv")}
+LOCK=$HERE/${TSFM_LOCK:-requirements.lock}  # copied into the image as /opt/env/requirements.lock
+[[ -f $LOCK ]] || { echo "no lock $LOCK" >&2; exit 1; }
 BUILD_DIR=${BUILD_DIR:-$(dirname "$LOCAL_SCRATCH")/tsfm-build}
 STAGE=$BUILD_DIR/stage
 export APPTAINER_TMPDIR=$BUILD_DIR/tmp APPTAINER_CACHEDIR=$BUILD_DIR/cache
@@ -37,13 +42,13 @@ stage_src uni2ts "$UNI2TS_REPO" $UNI2TS_COMMIT
 stage_src kairos "$KAIROS_REPO" $KAIROS_COMMIT
 stage_src granite-tsfm "$GRANITE_REPO" $GRANITE_COMMIT
 cp "$UV" "$STAGE/uv"
-cp "$HERE/requirements.lock" "$HERE/requirements.in" "$STAGE/"
+cp "$LOCK" "$STAGE/requirements.lock"; cp "$HERE/requirements.in" "$STAGE/"
 
 cat > "$STAGE/build_info.json" <<EOF
 {"built_utc": "$(date -u +%FT%TZ)", "build_host": "$(hostname -s)", "repo_commit": "$(git -C "$REPO" rev-parse HEAD)",
  "python": "$PYVER", "uv": "$("$UV" --version | awk '{print $2}')",
  "base": "$(awk '/^From:/{print $2}' "$HERE/tsfm.def")",
- "lock_sha256": "$(sha256sum "$HERE/requirements.lock" | cut -c1-64)",
+ "lock": "$(basename "$LOCK")", "lock_sha256": "$(sha256sum "$LOCK" | cut -c1-64)",
  "def_sha256": "$(sha256sum "$HERE/tsfm.def" | cut -c1-64)",
  "src_ext": {"uni2ts": "${FULL[uni2ts]}", "kairos": "${FULL[kairos]}", "granite-tsfm": "${FULL[granite-tsfm]}"},
  "timestral": "a534bdbd244d64f3d9d743f46c7bf6fc330ed4ff"}
@@ -56,7 +61,7 @@ SHA=$(sha256sum "$BUILD_DIR/tsfm.sif" | cut -c1-64)
 NAME=tsfm-${SHA:0:12}.sif
 echo "built $BUILD_DIR/tsfm.sif sha256=$SHA"
 
-if [[ ${1:-} == --publish || ${1:-} == --publish-only ]]; then
+if [[ ${1:-} == --publish || ${1:-} == --publish-only || ${1:-} == --publish-side ]]; then
   ENVS=$NAS_ROOT/envs; mkdir -p "$ENVS"
   if [[ ! -f $ENVS/$NAME ]]; then
     cp "$BUILD_DIR/tsfm.sif" "$ENVS/.$NAME.partial"
@@ -68,7 +73,11 @@ import json, sys
 info = json.load(open(sys.argv[1])); info.update(sha256=sys.argv[3], bytes=int(sys.argv[4]))
 json.dump(info, open(sys.argv[2], "w"), indent=1)
 PY
-  cp "$HERE/requirements.lock" "$ENVS/${NAME%.sif}.requirements.lock"
-  echo "$NAME" > "$ENVS/.CURRENT.tmp" && mv "$ENVS/.CURRENT.tmp" "$ENVS/CURRENT"
-  echo "published $ENVS/$NAME (CURRENT)"
+  cp "$STAGE/requirements.lock" "$ENVS/${NAME%.sif}.requirements.lock"
+  if [[ $1 == --publish-side ]]; then
+    echo "published $ENVS/$NAME (envs/CURRENT unchanged)"
+  else
+    echo "$NAME" > "$ENVS/.CURRENT.tmp" && mv "$ENVS/.CURRENT.tmp" "$ENVS/CURRENT"
+    echo "published $ENVS/$NAME (CURRENT)"
+  fi
 fi
