@@ -1,6 +1,6 @@
 # Denali commands (generated; do not edit by hand)
 
-Generated 2026-12-18T06:07:04Z by `python -m tsfm_adapt.runner.denali_report` / `denali_gates plan`. Denali lines: paste on denali-submit (each is one line, logs its job ID to the NAS with `tee -a`). markov-2 lines: run in the repo with `PYTHONPATH=src $TSFM_PYTHON` (venv) on markov-2.
+Generated 2026-12-18T06:24:40Z by `python -m tsfm_adapt.runner.denali_report` / `denali_gates plan`. Denali lines: paste on denali-submit (each is one line, logs its job ID to the NAS with `tee -a`). markov-2 lines: run in the repo with `PYTHONPATH=src $TSFM_PYTHON` (venv) on markov-2.
 
 Concurrency: every Denali array carries an explicit `%N` throttle; nothing grabs free GPUs beyond it. STEP 1: %8. STEP 3a: 6 tasks at once. STEP 3b: %16 (one array, tasks in priority order). Re-submits keep the throttle.
 
