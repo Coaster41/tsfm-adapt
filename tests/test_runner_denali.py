@@ -105,6 +105,11 @@ def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
     assert "spot.p" in line and "--exclude=denali-[11-16]" in line and "--time=02:00:00" in line and "tee -a" in line
     tsv = (nas / "jobs" / "g1" / "gates.tsv").read_text().splitlines()
     assert len(tsv) == len(gj["tasks"]) and tsv[1].split("\t")[1] == "model"
+    # resubmit lines (monitor, submit) run the gates script, not the grid script (12-18: rerun of one gates task)
+    from tsfm_adapt.runner import submit as sm
+    sub = json.loads((nas / "jobs" / "g1" / "submission.json").read_text())
+    rl = sm.sbatch_line(sub, nas, settings.load_settings("denali").values, [8], throttle=1)
+    assert "--array=8%1" in rl and rl.split(" | tee")[0].endswith("scripts/slurm/denali_gates.sbatch")
     # finalize: a failed part makes the task fail loudly (exit 1, pass false)
     ok = tmp_path / "ok.json"
     ok.write_text(json.dumps({"pass": True}))

@@ -153,7 +153,7 @@ def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
             f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(elements(sub, indices), sub['throttle'] if throttle is None else throttle)}",
             f"--output={jobs}/logs/%A_%a.out", "--open-mode=append",
-            str(rel_dir / "scripts" / "slurm" / TEMPLATE[cluster])]
+            str(rel_dir / "scripts" / "slurm" / (sub.get("template") or TEMPLATE[cluster]))]
     return command_line(cluster, args, env, jobs / "jobids.txt")
 
 

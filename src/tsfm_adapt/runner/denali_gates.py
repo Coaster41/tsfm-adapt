@@ -176,7 +176,8 @@ def plan(a) -> int:
     usd = float(load_settings("denali").values.get("TSFM_USD_PER_GPU_H") or 0.62)
     d = bd.write_submission(nas.jobs, name, cluster="denali", tasks=tasks, release=a.release, image=image,
                             image_sha256=sha, time_limit_s=TIME_LIMIT_S, throttle=a.throttle, usd_per_gpu_h=usd,
-                            note="Denali STEP 1 gates (runner part of each gates task)")
+                            note="Denali STEP 1 gates (runner part of each gates task)",
+                            template="denali_gates.sbatch")
     _write(d / "gates.json", {"submission": name, "release": a.release, "image": image, "image_sha256": sha,
                               "created_utc": _now(), "tasks": gates, "gate_dataset": GATE_DATASET,
                               "data_model": DATA_MODEL, "preempt_cell": pc.to_dict(), "preempt_steps": PREEMPT_STEPS,
