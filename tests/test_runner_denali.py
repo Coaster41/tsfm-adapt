@@ -182,4 +182,5 @@ def test_gate_timing_keeps_first_error_when_cuda_context_dies(monkeypatch):
     r = dg.gate_timing("chronos3-25m", "cuda", 1024)
     assert r["pass"] is False and "aborted" in r and len(r["train"]) == 1
     assert r["train"][0]["error"] == "RuntimeError: first error" and r["train"][0]["method"] == "head"
+    assert "first error" in r["train"][0]["traceback"] and "boom" in r["train"][0]["traceback"]
     assert dg._empty_cache().startswith("empty_cache: RuntimeError: CUDA error")

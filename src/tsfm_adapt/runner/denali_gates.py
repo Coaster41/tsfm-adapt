@@ -390,7 +390,9 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
                     r["warning"] = "non-finite loss in timing (not a gate failure by itself)"
                 del ad, opt, params
             except Exception as e:  # noqa: BLE001
+                import traceback
                 r["error"] = f"{type(e).__name__}: {e}"[:500]
+                r["traceback"] = traceback.format_exc()[-3000:]
                 ok = False
             rows.append(r)
             if cuda and (err := _empty_cache()):  # a sticky CUDA error poisons the process: keep the rows so far
