@@ -54,3 +54,17 @@ def test_refused(cmd, tmp_path):
     r = _run(cmd, tmp_path)
     assert r.returncode == 1 and "refused" in r.stderr and "ALLOW" not in r.stdout
     assert "DENY" in (tmp_path / "log").read_text()
+
+
+def test_runs_with_system_profile_not_user_rc(tmp_path):
+    """12-18: the forced command's shell had no Slurm on PATH. It now loads /etc/profile (never ~/.bashrc)."""
+    src = SCRIPT.read_text()
+    assert ". /etc/profile" in src and ".bashrc" not in src.split("# Non-login shell")[1].split("\n", 2)[2]
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "squeue").write_text("#!/bin/bash\necho \"stub squeue $*\"\n")
+    (stub / "squeue").chmod(0o755)
+    env = {"PATH": f"{stub}:/usr/bin:/bin", "HOME": str(tmp_path), "SSH_ORIGINAL_COMMAND": "squeue --me",
+           "TSFM_SSH_LOG": str(tmp_path / "log")}
+    r = subprocess.run(["bash", str(SCRIPT)], env=env, capture_output=True, text=True)
+    assert r.returncode == 0 and "stub squeue --me" in r.stdout

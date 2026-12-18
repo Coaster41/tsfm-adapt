@@ -29,4 +29,10 @@ if [[ ${TSFM_SSH_DRY_RUN:-0} == 1 ]]; then
   echo "ALLOW $cmd"
   exit 0
 fi
+# Non-login shell: no Slurm on PATH (12-18 test: "squeue: command not found"). Load the system profile only,
+# not ~/.bash_profile / ~/.bashrc (conda init would start Python on the login node), plus common Slurm paths.
+p0=$PATH
+set +u  # /etc/profile reads unset variables
+. /etc/profile >/dev/null 2>&1 || true
+export PATH="$p0:$PATH:/usr/local/bin:/opt/slurm/bin:/usr/local/slurm/bin"
 exec bash -o noglob -c "$cmd"
