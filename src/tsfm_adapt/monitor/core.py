@@ -99,6 +99,8 @@ class Monitor:
         jobs = self.nas / "jobs"
         if jobs.exists():
             for d in sorted(jobs.iterdir()):
+                if not d.is_dir():  # e.g. jobs/SUPERSEDED.json
+                    continue
                 s = st.read_json_tolerant(d / "submission.json")
                 t = st.read_json_tolerant(d / "tasks.json")
                 if s and t is not None:
@@ -160,6 +162,7 @@ class Monitor:
         for e in evs:
             by_job.setdefault((e["cluster"], e["job_key"], e["restart_count"]), {})[e["event"]] = e
         hb_state = self.state["hb"]
+        superseded = self.superseded()
         resub_needed = set()
         for (cluster, key, r), ev in by_job.items():
             sub = ev.get("start", ev.get("end", {})).get("submission", "?")
@@ -186,7 +189,7 @@ class Monitor:
                     if (self.now - t0).total_seconds() > st.STALE_AFTER_S:
                         out.append(Alert(f"nohb:{cluster}:{key}:r{r}", "stale", "warn",
                                          f"{cluster} job {key} started {ev['start']['utc']} but has no heartbeat file"))
-            if "end" in ev:
+            if "end" in ev and sub not in superseded:
                 e = ev["end"]
                 bad = [k for k, v in (e.get("runs") or {}).items() if v in BAD_OUTCOMES]
                 if e.get("exit_reason") != "completed" or bad:
@@ -211,7 +214,7 @@ class Monitor:
         # submitted but never started
         for name, (sub, tasks) in subs.items():
             jf = self.nas / "jobs" / name / "jobids.txt"
-            if not jf.exists() or self.is_gates(name):  # gates submit chosen tasks on purpose; check_gates covers them
+            if not jf.exists() or self.is_gates(name) or name in superseded:  # gates: chosen tasks; check_gates covers them
                 continue
             age_h = (self.now.timestamp() - jf.stat().st_mtime) / 3600
             started = {e.get("bundle") for e in evs if e.get("submission") == name and e["event"] == "start"}
@@ -377,6 +380,15 @@ class Monitor:
 
     def is_gates(self, name: str) -> bool:
         return (self.nas / "jobs" / name / "gates.tsv").exists()
+
+    def superseded(self) -> dict[str, str]:
+        """$NAS_ROOT/jobs/SUPERSEDED.json: {submission: reason} for submissions cancelled or replaced on purpose.
+        The not-started and unfinished checks and their resubmit lines skip them; spend/GPU-h accounting does not."""
+        try:
+            d = json.loads((self.nas / "jobs" / "SUPERSEDED.json").read_text())
+        except (OSError, ValueError):
+            return {}
+        return {str(k): str(v) for k, v in d.items()} if isinstance(d, dict) else {}
 
     def gate_results(self) -> list[dict]:
         d = self.status / "denali_gates"

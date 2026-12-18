@@ -242,3 +242,26 @@ def test_not_started_skips_gates_submissions(tmp_path):
     os.utime(jf, (old, old))
     al = _mon(nas, T0).poll()
     assert not any(a.kind == "not_started" for a in al)
+
+
+def test_superseded_submissions_skip_unfinished_notstarted_and_resubmit(tmp_path):
+    """jobs/SUPERSEDED.json (lead 12-18): cancelled/replaced submissions (e.g. the toto2-313m k=2 chains, whose
+    resubmit line must never run) give no ended/resubmit/not-started alerts; spend still counts their GPU time."""
+    nas = tmp_path
+    _sub(nas)
+    rid = CellSpec("kairos-23m", "d0", "full", 4096).sweep_runs()[0].run_id
+    _ev(nas, "denali", "100_0", "start", T0, 0)
+    _ev(nas, "denali", "100_0", "end", T0 + dt.timedelta(minutes=5), 0, exit_reason="sigterm", gpu_seconds=300,
+        runs={rid: "not_started"})
+    jf = nas / "jobs" / "denali-a" / "jobids.txt"
+    jf.write_text("100\n")
+    old = (T0 - dt.timedelta(hours=7)).timestamp()
+    os.utime(jf, (old, old))
+    (nas / "jobs" / "SUPERSEDED.json").write_text(json.dumps({"denali-a": "k=2 chain, superseded by denali-b"}))
+    m = _mon(nas, T0 + dt.timedelta(minutes=10))
+    al = m.poll()
+    assert not any(a.kind in ("ended_unfinished", "not_started") or a.key.startswith("resubmit:") for a in al)
+    assert m.spend(m.events())["gpu_hours"] > 0  # accounting unchanged
+    (nas / "jobs" / "SUPERSEDED.json").write_text("{not json")  # unreadable file: nothing is skipped
+    m2 = _mon(nas, T0 + dt.timedelta(minutes=10))
+    assert any(a.key.startswith("resubmit:") for a in m2.poll())
