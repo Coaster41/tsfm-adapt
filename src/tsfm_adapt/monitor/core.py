@@ -16,6 +16,9 @@ Alerts (brief "Execution" + E2):
   nas_free        NAS free < max(1.5 x remaining storage estimate, NAS_MIN_FREE); local disks < 5 %
   cap_hit / lr_edge  at budgets >= 4096 per model: cap-hit > 10 % of runs, LR-edge > 50 % of cells (§13.6)
   duplicate       non-identical duplicate completion (.dup-* directory)
+  gate_failed / gates_done   Denali gates results (status/denali_gates/*.json): a failed task (part names only),
+                  and a submission whose submitted tasks have all reported (gates submissions get no runner
+                  resubmit line: a failed gate needs a fix, not a blind rerun)
   denali_job / denali_done / preempted / grafana   Denali queue view from ICS Grafana (monitor/grafana.py; poll only)
 Missing files mean "pending or failed", never "dead" (NFS lag); staleness is judged by seq across polls.
 """
@@ -144,6 +147,7 @@ class Monitor:
         alerts += self.check_disk()
         alerts += self.check_selection(evs)
         alerts += self.check_duplicates()
+        alerts += self.check_gates(subs)
         if self.prom is not None:
             from tsfm_adapt.monitor import grafana
             alerts += grafana.check(self, self.prom)
@@ -192,7 +196,7 @@ class Monitor:
                                      f"'{e.get('exit_reason')}'; {len(bad)} runs failed or not started"))
         # one resubmit line per submission that has unfinished tasks and nothing running for them
         for name in sorted(resub_needed):
-            if name not in subs:
+            if name not in subs or self.is_gates(name):
                 continue
             sub, tasks = subs[name]
             states = sm.task_states(self.nas, sub, tasks)
@@ -370,6 +374,47 @@ class Monitor:
         return [Alert(f"dup:{p.name}", "duplicate", "alert", f"non-identical duplicate completion kept as {p}",
                       "compare the two DONE.json files; determinism check (§13.1)")
                 for p in runs.glob("*/*/*.dup-*")]
+
+    def is_gates(self, name: str) -> bool:
+        return (self.nas / "jobs" / name / "gates.tsv").exists()
+
+    def gate_results(self) -> list[dict]:
+        d = self.status / "denali_gates"
+        return [r for p in sorted(d.glob("*.json")) if (r := st.read_json_tolerant(p))] if d.exists() else []
+
+    @staticmethod
+    def gate_failures(r: dict) -> list[str]:
+        """Names of the failed parts (and sub-parts of a model's gates), never their values."""
+        out = []
+        for k, v in (r.get("parts") or {}).items():
+            if isinstance(v, dict) and v.get("pass") is False:
+                sub = [n for n, x in (v.get("parts") or {}).items() if isinstance(x, dict) and x.get("pass") is False]
+                out.append(f"{k}[{','.join(sub)}]" if sub else k)
+        return out + [f"shell: {e}" for e in (r.get("shell_errors") or [])][:3]
+
+    def check_gates(self, subs) -> list[Alert]:
+        out = []
+        res = self.gate_results()
+        for r in res:
+            if r.get("pass") is False:
+                key = f"{r.get('array_job_id')}_{r.get('task')}"
+                out.append(Alert(f"gate:{key}:r{r.get('restart_count', 0)}", "gate_failed", "alert",
+                                 f"Denali gate {r.get('name')} ({r.get('submission')}, job {key}, "
+                                 f"{str(r.get('host', '?')).split('.')[0]}) FAILED: {'; '.join(self.gate_failures(r)) or '?'}"))
+        for name in subs:
+            if not self.is_gates(name):
+                continue
+            logs = self.nas / "jobs" / name / "logs"
+            submitted = {p.stem for p in logs.glob("*_*.out")} if logs.exists() else set()
+            if not submitted:
+                continue
+            mine = [r for r in res if r.get("submission") == name and f"{r.get('array_job_id')}_{r.get('task')}" in submitted]
+            if len({f"{r.get('array_job_id')}_{r.get('task')}" for r in mine}) == len(submitted):
+                n_ok = sum(r.get("pass") is True for r in mine)
+                out.append(Alert(f"gates_done:{name}:{len(submitted)}", "gates_done", "info",
+                                 f"{name}: all {len(submitted)} submitted gate tasks reported: {n_ok} PASS, "
+                                 f"{len(submitted) - n_ok} FAIL"))
+        return out
 
     # ---------------------------------------------------------------- state
     def new_alerts(self, alerts: list[Alert]) -> list[Alert]:

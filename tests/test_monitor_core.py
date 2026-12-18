@@ -182,3 +182,38 @@ def test_not_started_after_hours(tmp_path):
     os.utime(jf, (old, old))
     al = _mon(nas, T0).poll()
     assert any(a.kind == "not_started" and "squeue" in a.fix for a in al)
+
+
+def test_gates_results_alert_by_part_name_and_no_runner_resubmit(tmp_path):
+    """12-18: gates tasks failed (exit 1) and the monitor only offered a runner resubmit line (grid script) and an
+    unattributed Grafana FAILED. Now: one alert per failed gate (part names only), a done notice, no resubmit."""
+    nas = tmp_path
+    _sub(nas, name="dn-gates-x", n=3)
+    d = nas / "jobs" / "dn-gates-x"
+    (d / "gates.tsv").write_text("0\tenv\t-\tt00-env\n1\tmodel\tm\tt01-model-m\n2\tmodel\tn\tt02-model-n\n")
+    (d / "logs").mkdir()
+    for t in (1, 2):
+        (d / "logs" / f"500_{t}.out").write_text("x")
+    rid = CellSpec("kairos-23m", "d1", "full", 4096).sweep_runs()[0].run_id
+    _ev(nas, "denali", "500_1", "start", T0, 1, sub="dn-gates-x")
+    _ev(nas, "denali", "500_1", "end", T0, 1, sub="dn-gates-x", runs={rid: "failed"})
+    g = nas / "status" / "denali_gates"
+    g.mkdir(parents=True)
+    base = {"schema": "denali_gates/1", "submission": "dn-gates-x", "array_job_id": "500", "host": "denali-2.x",
+            "utc": _iso(T0), "restart_count": 0}
+    (g / "500_t01-model-m.json").write_text(json.dumps({**base, "task": 1, "name": "t01-model-m", "pass": False,
+        "parts": {"gates": {"pass": False, "parts": {"parity": {"pass": False, "rows": [{"val_cpu": 0.123}]},
+                                                     "timing": {"pass": True}}}, "mini_cell": {"pass": True}}}))
+    m = _mon(nas, T0 + dt.timedelta(minutes=10))
+    al = m.poll()
+    gf = [a for a in al if a.kind == "gate_failed"]
+    assert len(gf) == 1 and "t01-model-m" in gf[0].message and "gates[parity]" in gf[0].message
+    assert "0.123" not in gf[0].message and "denali-2" in gf[0].message
+    assert not [a for a in al if a.key.startswith("resubmit:")]
+    assert not [a for a in al if a.kind == "gates_done"]  # task 2 has not reported yet
+    (g / "500_t02-model-n.json").write_text(json.dumps({**base, "task": 2, "name": "t02-model-n", "pass": True, "parts": {}}))
+    done = [a for a in _mon(nas, T0 + dt.timedelta(minutes=20)).poll() if a.kind == "gates_done"]
+    assert len(done) == 1 and "1 PASS, 1 FAIL" in done[0].message
+    from tsfm_adapt.monitor import grafana
+    cs = grafana.candidates(m, (T0 + dt.timedelta(minutes=1)).timestamp(), {})
+    assert any(c["key"] == "500_1" and "gate t01-model-m failed" in c["why"] for c in cs)

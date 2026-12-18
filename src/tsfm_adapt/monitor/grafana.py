@@ -242,6 +242,12 @@ def candidates(mon, t: float, subs: dict) -> list[dict]:
             if last is not None and last < t + MATCH_AFTER_S:
                 what = f"phase {hb.get('phase')}, run {hb.get('run_id')}" if hb else "no heartbeat"
                 out.append({"key": k, "sub": sub, "why": f"no NAS write since {_iso(last)} ({what})"})
+    for r in mon.gate_results():  # a gates task exits 1 (Slurm FAILED) on a failed gate, after its runner ended
+        tg = _ts(r.get("utc"))
+        if r.get("pass") is False and tg is not None and t - MATCH_BEFORE_S <= tg <= t + MATCH_AFTER_S:
+            k = f"{r.get('array_job_id')}_{r.get('task')}"
+            out.append({"key": k, "sub": r.get("submission") or "?",
+                        "why": f"gate {r.get('name')} failed at {_iso(tg)}: {'; '.join(mon.gate_failures(r))}"})
     started = set(by)
     for k, m in sbatch_markers(mon).items():
         tm = _ts(m.get("utc"))
