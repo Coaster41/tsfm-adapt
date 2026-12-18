@@ -494,8 +494,7 @@ def finalize(a) -> int:
     cells = denali_cells(ds)
     worst = cell_worst(cells, ds)
     tl_h = a.time or int(min(TIME_MAX_H, max(TIME_MIN_H, math.ceil(worst[0][0] / 0.7 / 3600))))
-    image = (nas.envs / "CURRENT").read_text().strip()
-    sha = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())["sha256"]
+    image, sha = bd.current_image(nas.envs, "denali")
     v = load_settings("denali").values
     usd = float(v.get("TSFM_USD_PER_GPU_H") or 0.62)
     tag = rel[:7]

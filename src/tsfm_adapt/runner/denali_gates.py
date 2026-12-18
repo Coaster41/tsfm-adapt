@@ -123,8 +123,7 @@ def plan(a) -> int:
     rel_dir = nas.release(a.release)
     if not (rel_dir / "RELEASE.json").exists() and not a.allow_missing_release:
         raise SystemExit(f"no release {rel_dir} (scripts/slurm/release.sh)")
-    image = a.image or (nas.envs / "CURRENT").read_text().strip()
-    sha = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())["sha256"]
+    image, sha = (a.image, bd.image_sha256(nas.envs, a.image)) if a.image else bd.current_image(nas.envs, "denali")
     dcsv = Path(a.datasets_csv) if a.datasets_csv else (rel_dir / "data" / "datasets.csv")
     ds = cm.load_datasets(dcsv)
     if a.datasets:  # tests only: restrict the data smoke

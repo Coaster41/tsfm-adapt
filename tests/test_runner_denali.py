@@ -298,3 +298,55 @@ def test_timing_sequence_filter_orders_rows(monkeypatch):
     monkeypatch.delenv("TSFM_GATES_TIMING_SEQ")
     r = dg.gate_timing("chronos3-25m", "cpu", 32)
     assert [(x["method"], x["C_nominal"]) for x in r["train"]] == [(m, c) for c in (512, 2048) for m in dg.METHODS]
+
+
+def test_image_split_denali_pointer(tmp_path, monkeypatch):
+    """12-18 (Coen, lead): Denali takes envs/CURRENT.denali; markov-2 stays on envs/CURRENT byte for byte; the
+    sha256 comes from the named image's sidecar; written submissions keep their recorded image."""
+    import io, contextlib, shutil
+    from tsfm_adapt.runner import bundles as bd
+    from tsfm_adapt.runner import submit as sm
+    from tsfm_adapt import settings
+    repo = Path(dg.__file__).resolve().parents[3]
+    nas = tmp_path / "nas"
+    for d in ("jobs", "status", "envs", "releases/REL/data", "releases/REL/configs"):
+        (nas / d).mkdir(parents=True)
+    (nas / "releases/REL/RELEASE.json").write_text("{}")
+    shutil.copy(repo / "data/datasets.csv", nas / "releases/REL/data/datasets.csv")
+    shutil.copy(repo / "configs/protocol_microbatch.yaml", nas / "releases/REL/configs/protocol_microbatch.yaml")
+    envs = nas / "envs"
+    (envs / "CURRENT").write_text("img.sif\n")
+    (envs / "img.json").write_text(json.dumps({"sha256": "ab" * 32}))
+    monkeypatch.setenv("NAS_ROOT", str(nas))
+    monkeypatch.setenv("TSFM_CLUSTER", "markov2")
+    settings.get_settings.cache_clear()
+
+    def make(name, cluster):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            sm.main(["make", name, "--cluster", cluster, "--models", "chronos2-28m", "--datasets", "ilinet", "--release", "REL"])
+        return json.loads((nas / "jobs" / name / "submission.json").read_text()), (nas / "jobs" / name / "submit.txt").read_text()
+
+    # no CURRENT.denali: both clusters on CURRENT
+    assert bd.current_image(envs, "denali") == bd.current_image(envs, "markov2") == ("img.sif", "ab" * 32)
+    m_before, txt_before = make("m-a", "markov2")
+    d_before, _ = make("d-a", "denali")
+    assert (d_before["image"], d_before["image_sha256"]) == ("img.sif", "ab" * 32)
+    # CURRENT.denali: Denali moves; its sha256 is the named image's, never CURRENT's
+    (envs / "CURRENT.denali").write_text("den.sif\n")
+    with pytest.raises(FileNotFoundError):
+        bd.current_image(envs, "denali")  # no sidecar for den.sif: refuse rather than borrow CURRENT's sha
+    (envs / "den.json").write_text(json.dumps({"sha256": "cd" * 32}))
+    assert bd.current_image(envs, "denali") == ("den.sif", "cd" * 32)
+    assert bd.current_image(envs, "markov2") == ("img.sif", "ab" * 32)
+    m_after, txt_after = make("m-b", "markov2")
+    assert (m_after["image"], m_after["image_sha256"]) == (m_before["image"], m_before["image_sha256"])
+    assert txt_after == txt_before.replace("m-a", "m-b")  # markov-2 lines byte-identical
+    d_after, txt = make("d-b", "denali")
+    assert (d_after["image"], d_after["image_sha256"]) == ("den.sif", "cd" * 32) and "TSFM_IMAGE=den.sif" in txt
+    assert dg.main(["plan", "g", "--release", "REL", "--models", "chronos3-25m"]) == 0
+    g = json.loads((nas / "jobs" / "g" / "submission.json").read_text())
+    assert (g["image"], g["image_sha256"]) == ("den.sif", "cd" * 32)
+    # a submission written before the switch keeps its recorded image on resubmit
+    rl = sm.sbatch_line(d_before, nas, settings.load_settings("denali").values, [0])
+    assert f"TSFM_IMAGE=img.sif TSFM_IMAGE_SHA256={'ab' * 32}" in rl and "den.sif" not in rl
+    settings.get_settings.cache_clear()

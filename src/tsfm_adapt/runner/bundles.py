@@ -100,6 +100,22 @@ def pack(cells: list[CellSpec], datasets: dict[str, cm.DatasetInfo], cluster: st
     return tasks
 
 
+def current_image(envs: Path, cluster: str) -> tuple[str, str]:
+    """(image name, its sha256) for new submissions on ``cluster``.
+
+    markov-2 (and any other cluster): ``envs/CURRENT``, exactly as before. Denali: ``envs/CURRENT.denali`` when
+    it exists (12-18, Coen: a Denali-only image with the newer cuBLAS; docs/DENALI_GPU_NOTES.md), else
+    ``envs/CURRENT``. The sha256 is always read from the sidecar of the image actually named, never from the
+    pointer. Written submissions keep their recorded image: resubmit/followup read ``sub["image"]``."""
+    ptr = envs / "CURRENT.denali" if cluster == "denali" and (envs / "CURRENT.denali").exists() else envs / "CURRENT"
+    image = ptr.read_text().strip()
+    return image, image_sha256(envs, image)
+
+
+def image_sha256(envs: Path, image: str) -> str:
+    return json.loads((envs / image.replace(".sif", ".json")).read_text())["sha256"]
+
+
 def write_submission(jobs_root: Path, name: str, *, cluster: str, tasks: list[Task], release: str, image: str,
                      image_sha256: str, time_limit_s: int, throttle: int, usd_per_gpu_h: float | None,
                      note: str = "", pack: int = 1, pack_slowdown: float = 1.0, low_throttle: int = 0,

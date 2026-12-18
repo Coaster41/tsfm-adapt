@@ -314,7 +314,7 @@ def main(argv=None) -> int:
     mk.add_argument("--time", type=float, default=23.0, help="hours (< 24 on spot.p)")
     mk.add_argument("--throttle", type=int, default=8)
     mk.add_argument("--release", required=True)
-    mk.add_argument("--image", default="", help="envs/<name>.sif; default envs/CURRENT")
+    mk.add_argument("--image", default="", help="envs/<name>.sif; default envs/CURRENT (Denali: envs/CURRENT.denali if present)")
     mk.add_argument("--datasets-csv", default="")
     mk.add_argument("--usd-per-gpu-h", type=float, default=None, help="default: TSFM_USD_PER_GPU_H of the cluster")
     mk.add_argument("--note", default="")
@@ -340,8 +340,7 @@ def main(argv=None) -> int:
         rel_dir = nas.release(a.release)
         if not (rel_dir / "RELEASE.json").exists():
             raise SystemExit(f"no release {rel_dir} (run scripts/slurm/release.sh)")
-        image = a.image or (nas.envs / "CURRENT").read_text().strip()
-        meta = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())
+        image, sha = (a.image, bd.image_sha256(nas.envs, a.image)) if a.image else bd.current_image(nas.envs, a.cluster)
         dcsv = Path(a.datasets_csv) if a.datasets_csv else rel_dir / "data" / "datasets.csv"
         ds_all = cm.load_datasets(dcsv)
         if a.datasets:
@@ -370,7 +369,7 @@ def main(argv=None) -> int:
         slow = a.pack_slowdown or PACK_SLOWDOWN.get(a.pack, float(a.pack))
         tasks = bd.pack(cells, ds, a.cluster, a.time * 3600, slowdown=slow)
         d = bd.write_submission(nas.jobs, a.name, cluster=a.cluster, tasks=tasks, release=a.release, image=image,
-                                image_sha256=meta["sha256"], time_limit_s=int(a.time * 3600), throttle=a.throttle,
+                                image_sha256=sha, time_limit_s=int(a.time * 3600), throttle=a.throttle,
                                 usd_per_gpu_h=a.usd_per_gpu_h if a.usd_per_gpu_h is not None else
                                 (float(cs.get("TSFM_USD_PER_GPU_H")) if cs.get("TSFM_USD_PER_GPU_H") else None),
                                 note=a.note, pack=a.pack, pack_slowdown=slow, low_throttle=low)
@@ -386,8 +385,7 @@ def main(argv=None) -> int:
         rel_dir = nas.release(a.release)
         if not (rel_dir / "RELEASE.json").exists():
             raise SystemExit(f"no release {rel_dir}")
-        image = (nas.envs / "CURRENT").read_text().strip()
-        sha = json.loads((nas.envs / image.replace(".sif", ".json")).read_text())["sha256"]
+        image, sha = bd.current_image(nas.envs, "denali")
         out_dir = nas.status / "checkenv"
         args = ["sbatch", "--parsable", "--job-name=tsfm-checkenv",
                 *[f for f in SBATCH_FLAGS["denali"](v) if f != "--requeue"], "--time=00:30:00",

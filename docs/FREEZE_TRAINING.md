@@ -78,3 +78,20 @@ all status ok, 0.69 GPU-h. Outputs in `$NAS_ROOT/results/runs/timestral-123m/`.
 - Kill-and-requeue (`rqtest-c28b`, job 43911, packed k = 4, `scontrol requeue` after 4 DONE): both slots got SIGTERM and
   restarted (r1 completed, every run final); the 4 pre-kill DONE files are unchanged; no temp/dup dirs left. Against
   smoke_b: head 24/24, ZS 8/8 bit-identical; full 12/24 and LoRA 10/24 bit-identical (the rest: the Chronos-2 deviation above).
+
+---
+
+## Addendum (12-18, below the frozen section; the markov-2 rows above are unchanged): Denali image split
+Accepted by Coen 12-18 ("fine with different pytorch images ... as long as base logic is the same"). Denali
+submissions take `envs/CURRENT.denali`; markov-2 keeps `envs/CURRENT` (`bundles.current_image`; markov-2
+`make`/`cmd` lines checked byte-identical before and after, test `test_image_split_denali_pointer`).
+
+| Item | Denali value |
+|---|---|
+| Image | `envs/tsfm-ea511d14fe78.sif`, sha256 `ea511d14fe785279c8e5014530bf6e20f11056ace440804527826da9f32971ec` |
+| Lock | `container/requirements.denali.lock` = the frozen lock with **only** `nvidia-cublas` 13.4.1.3 -> 13.11.0.59 (`container/denali_lock.py`, tested); torch 2.15.0+cu132 and all else as frozen |
+| Env | `CUBLAS_WORKSPACE_CONFIG=:32768:2` (Denali only, `configs/cluster/denali.env`; markov-2 keeps `:4096:8`) |
+| Why | Chronos-3 head training at C 2048 faulted inside cuBLAS on the RTX PRO 6000 (sm_120) after the first model in a process; tirex2 needed the larger workspace. Details: `docs/DENALI_GPU_NOTES.md` |
+
+Consequence: Denali GEMMs may round differently from markov-2 (different cuBLAS kernels / workspace); the code path and
+protocol are identical. Submissions written before the switch keep their recorded image on resubmit.
