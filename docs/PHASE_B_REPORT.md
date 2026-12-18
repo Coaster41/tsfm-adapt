@@ -79,3 +79,9 @@ Coen's decision: the grid stays on d605665, and toto2-313m tasks that run out of
 runs are skipped). The fix ships with the next release (Denali). The unused release dir `releases/54525e76…` exists on the NAS.
 **Watcher fix 16:29.** A failed throttle update left 43950 at limit 1 (2 of 4 GPUs idle for about 25 min). Watcher v4 retries
 failed updates and treats a failed `squeue` as unknown instead of ended.
+
+**Update 12-17 19:35, Coen decisions.** Pushed main (to 53f98f4). Denali chronos3 ilinet parity misses (1-unit rounding flips) are
+accepted as a recorded deviation, with a pre-rounding diagnostic. The moirai2 L1 slowness gets a device/GPU check before any data-gate
+rerun: on CPU, predict costs the same per window as val_loss, so Denali's speed looks like CPU execution. Cleanup done (Coen OK):
+`$NAS_ROOT/smoke`, `smoke_b`, `smoke_rq` (≈50 GB), the unused release `54525e76…`, and `/scratch/ctadler/tsfm-local/lead_det*`.
+The smoke and determinism results stay summarized in FREEZE_TRAINING.md. Frozen release d605665 untouched.
