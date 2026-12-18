@@ -118,7 +118,7 @@ def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
     # ... and the gates script passes them through --cleanenv into the container
     sh = (Path(dg.__file__).resolve().parents[3] / "scripts" / "slurm" / "denali_gates.sh").read_text()
     allow = re.search(r"env \| grep -E '([^']+)'", sh).group(1)
-    for v in ("CUDA_LAUNCH_BLOCKING=1", "PYTORCH_NO_CUDA_MEMORY_CACHING=1", "CUBLAS_WORKSPACE_CONFIG=:32768:2", "TSFM_GATES_TIMING_STEPS=5", "TORCH_SHOW_CPP_STACKTRACES=1", "SLURM_JOB_ID=1"):
+    for v in ("CUDA_LAUNCH_BLOCKING=1", "PYTORCH_NO_CUDA_MEMORY_CACHING=1", "CUBLAS_WORKSPACE_CONFIG=:32768:2", "TSFM_GATES_TIMING_STEPS=5", "TSFM_GATES_L1_DATASETS=boom", "TSFM_GATES_L1_N=8192", "TORCH_SHOW_CPP_STACKTRACES=1", "SLURM_JOB_ID=1"):
         assert re.match(allow, v), v
     assert not re.match(allow, "HOME=/x")
     # a gates submission planned before the "template" field (dn-gates-80425e1): recognised by gates.tsv

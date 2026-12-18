@@ -637,6 +637,14 @@ def _devices(ad) -> dict:
             "stray_tensor_attrs": stray}
 
 
+def _fstype(p: Path) -> str:
+    import subprocess
+    try:
+        return subprocess.run(["stat", "-f", "-c", "%T", str(p)], capture_output=True, text=True, timeout=10).stdout.strip()
+    except Exception as e:  # noqa: BLE001
+        return f"? {e}"
+
+
 def gate_l1probe(model: str, device: str, work: Path) -> dict:
     """Diagnostic (12-18: moirai2-11m zs_l1 took 12-19 ms/window on Denali vs ~0.4 ms in the cost model): the
     zs_l1 path of run.py phase by phase on the first TSFM_GATES_L1_N (8192) ids of zs_l1_ids, for the datasets in
@@ -674,12 +682,29 @@ def gate_l1probe(model: str, device: str, work: Path) -> dict:
         ids = fd.zs_l1_ids()
         r.update(C=C, H=fd.H, eval_batch=eb, bf16=bf16, n_l1_total=int(len(ids)), n=min(n, len(ids)))
         ids = ids[:n]
-        for tag, f in (("local", fd), ("nas", fd_nas)):
+        # 214593: pool 5-6 ms/window on Denali vs 0.01 on markov-2. Cold vs warm page cache vs RAM, and where
+        # the files live (fs type), separate I/O from CPU.
+        r["fs"] = {k: _fstype(v) for k, v in (("work", work), ("nas", nas),
+                                              ("cache_root", Path(os.environ.get("CACHE_ROOT", "/nonexistent"))),
+                                              ("local_scratch", Path(os.environ.get("LOCAL_SCRATCH", "/nonexistent"))))}
+        r["nvidia_smi"] = shutil.which("nvidia-smi")
+        for tag, f in (("local", fd), ("local_warm", fd), ("nas", fd_nas), ("nas_warm", fd_nas)):
             src = WindowSource(f, C)
             t0 = time.perf_counter()
             for i in range(0, len(ids), 4096):
                 c, _ = src.pool(ids[i: i + 4096])
             r[f"pool_{tag}_ms_per_win"] = round((time.perf_counter() - t0) / len(ids) * 1e3, 4)
+        src = WindowSource(fd, C)
+        t0 = time.perf_counter()
+        src.values = np.array(src.values)  # whole series values in RAM
+        r["values_to_ram_s"] = round(time.perf_counter() - t0, 2)
+        t0 = time.perf_counter()
+        for i in range(0, len(ids), 4096):
+            c, _ = src.pool(ids[i: i + 4096])
+        r["pool_ram_ms_per_win"] = round((time.perf_counter() - t0) / len(ids) * 1e3, 4)
+        t0 = time.perf_counter()
+        s_idx, t_idx = fd.pool_windows(ids)
+        r["pool_windows_ids_ms_per_win"] = round((time.perf_counter() - t0) / len(ids) * 1e3, 4)
         src = WindowSource(fd, C)
         c, _ = src.pool(ids[:4096])
         predict(a, c[:eb], fd.H, bf16, eb)  # warm-up
