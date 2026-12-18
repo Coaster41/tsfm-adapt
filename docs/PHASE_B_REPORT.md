@@ -72,3 +72,10 @@ succeeded. So this is memory held across runs within a task (likely reference cy
 problem; it probably also caused the k = 2 OOMs. Resubmitted as 44125 (attempt 2, fresh process) in the toto2-313m chain
 before 43979. **For train:** `gc.collect()` + `torch.cuda.empty_cache()` between runs in the executor would fix this (a code
 change, so a new release; your call).
+
+**Update 12-17 16:35, gc fix decision.** The fix is committed as 54525e7 (`gc.collect()` before `empty_cache()` after every run, with a test; suite 189 passed).
+It is **not deployed**. A new release changes the code hash, so every run already finished under d605665 would read as unfinished.
+Coen's decision: the grid stays on d605665, and toto2-313m tasks that run out of memory are resubmitted (failed runs only; finished
+runs are skipped). The fix ships with the next release (Denali). The unused release dir `releases/54525e76…` exists on the NAS.
+**Watcher fix 16:29.** A failed throttle update left 43950 at limit 1 (2 of 4 GPUs idle for about 25 min). Watcher v4 retries
+failed updates and treats a failed `squeue` as unknown instead of ended.
