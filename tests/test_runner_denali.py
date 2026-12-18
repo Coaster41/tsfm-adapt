@@ -4,6 +4,7 @@ finalize of results, bridge compare on a toy root."""
 from __future__ import annotations
 
 import json
+import re
 import math
 from pathlib import Path
 
@@ -110,6 +111,20 @@ def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
     sub = json.loads((nas / "jobs" / "g1" / "submission.json").read_text())
     rl = sm.sbatch_line(sub, nas, settings.load_settings("denali").values, [8], throttle=1)
     assert "--array=8%1" in rl and rl.split(" | tee")[0].endswith("scripts/slurm/denali_gates.sbatch")
+    rl = sm.sbatch_line(sub, nas, settings.load_settings("denali").values, [1], throttle=1,
+                        extra_env=("CUDA_LAUNCH_BLOCKING=1", "TSFM_GATES_PARTS=timing"))
+    assert rl.index("CUDA_LAUNCH_BLOCKING=1 TSFM_GATES_PARTS=timing sbatch ") >= 0 and "--export" not in rl
+    # ... and the gates script passes them through --cleanenv into the container
+    sh = (Path(dg.__file__).resolve().parents[3] / "scripts" / "slurm" / "denali_gates.sh").read_text()
+    allow = re.search(r"env \| grep -E '([^']+)'", sh).group(1)
+    for v in ("CUDA_LAUNCH_BLOCKING=1", "TSFM_GATES_TIMING_STEPS=5", "TORCH_SHOW_CPP_STACKTRACES=1", "SLURM_JOB_ID=1"):
+        assert re.match(allow, v), v
+    assert not re.match(allow, "HOME=/x")
+    # a gates submission planned before the "template" field (dn-gates-80425e1): recognised by gates.tsv
+    old = {k: v for k, v in sub.items() if k != "template"}
+    assert sm.sbatch_line(old, nas, settings.load_settings("denali").values, [0]).split(" | tee")[0].endswith("denali_gates.sbatch")
+    (nas / "jobs" / "g1" / "gates.tsv").rename(nas / "jobs" / "g1" / "gates.tsv.x")
+    assert sm.sbatch_line(old, nas, settings.load_settings("denali").values, [0]).split(" | tee")[0].endswith("grid_denali.sbatch")
     # finalize: a failed part makes the task fail loudly (exit 1, pass false)
     ok = tmp_path / "ok.json"
     ok.write_text(json.dumps({"pass": True}))

@@ -63,7 +63,7 @@ else
   ENVF=$WORK/apptainer.env
   envline() { local v=$2; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\$/\\\$}; v=${v//\`/\\\`}; printf '%s="%s"\n' "$1" "$v"; }
   {
-    env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|JOB_KEY|IMAGE_SHA256_STAGED))=' |
+    env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|CUDA_LAUNCH_BLOCKING|TORCH_SHOW_CPP_STACKTRACES|TSFM_GATES_[A-Z_]+|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|JOB_KEY|IMAGE_SHA256_STAGED))=' |
       while IFS='=' read -r k v; do envline "$k" "$v"; done
     set -- NAS_ROOT "$NAS_ROOT" CACHE_ROOT "$CACHE_ROOT" LOCAL_SCRATCH "$LOCAL_SCRATCH" HF_HOME "$NAS_ROOT/hf_cache" \
       HF_HUB_CACHE "$NAS_ROOT/hf_cache" HF_HUB_OFFLINE 1 PYTHONPATH "$CODE/src" TSFM_REPO "$CODE" \

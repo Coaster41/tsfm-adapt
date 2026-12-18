@@ -76,6 +76,14 @@ PACK_SLOWDOWN: dict[int, float] = {1: 1.0, 2: 1.4, 3: 1.85, 4: 2.5}
 TEMPLATE = {"denali": "grid_denali.sbatch", "markov2": "grid_markov2.sbatch"}
 
 
+def template(sub: dict, jobs: Path) -> str:
+    """The submission's sbatch script: its "template" field; gates submissions planned before that field
+    existed (gates.tsv present) run denali_gates.sbatch; otherwise the cluster's grid script."""
+    if sub.get("template"):
+        return sub["template"]
+    return "denali_gates.sbatch" if (jobs / "gates.tsv").exists() else TEMPLATE[sub["cluster"]]
+
+
 def model_max_pack(models: list[str], microbatch_yaml: Path) -> dict[str, int]:
     """max_pack per model from configs/protocol_microbatch.yaml (the A5000 OOM probe, M10); models absent
     from it are not limited here."""
@@ -140,8 +148,10 @@ def sbatch_lines(sub: dict, nas_root: Path, settings_values: dict, indices: list
 
 
 def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[int], partition: str | None = None,
-                throttle: int | None = None) -> str:
-    """indices are task indices; the --array value names the elements that run them."""
+                throttle: int | None = None, extra_env: tuple[str, ...] = ()) -> str:
+    """indices are task indices; the --array value names the elements that run them. extra_env: more VAR=value
+    in front of sbatch (debug knobs, e.g. CUDA_LAUNCH_BLOCKING=1; the gates script passes CUDA_LAUNCH_BLOCKING,
+    TORCH_SHOW_CPP_STACKTRACES and TSFM_GATES_* into the container)."""
     name, cluster, rel = sub["submission"], sub["cluster"], sub["release"]
     jobs = nas_root / "jobs" / name
     rel_dir = nas_root / "releases" / rel
@@ -149,11 +159,12 @@ def sbatch_line(sub: dict, nas_root: Path, settings_values: dict, indices: list[
     v = dict(settings_values, _partition=partition, _pack=k)
     env = [f"TSFM_CLUSTER={cluster}", f"TSFM_SUBMISSION={name}", f"TSFM_RELEASE={rel}",
            f"TSFM_RELEASE_DIR={rel_dir}", f"TSFM_IMAGE={sub['image']}", f"TSFM_IMAGE_SHA256={sub['image_sha256']}",
-           f"TSFM_PACK={k}"] + ([f"TSFM_EXECUTOR_MODULE={sub['executor_module']}"] if sub.get("executor_module") else [])
+           f"TSFM_PACK={k}"] + ([f"TSFM_EXECUTOR_MODULE={sub['executor_module']}"] if sub.get("executor_module") else []) \
+        + list(extra_env)
     args = ["sbatch", "--parsable", f"--job-name=tsfm-{name}", *SBATCH_FLAGS[cluster](v),
             f"--time={hms(sub['time_limit_s'])}", f"--array={array_spec(elements(sub, indices), sub['throttle'] if throttle is None else throttle)}",
             f"--output={jobs}/logs/%A_%a.out", "--open-mode=append",
-            str(rel_dir / "scripts" / "slurm" / (sub.get("template") or TEMPLATE[cluster]))]
+            str(rel_dir / "scripts" / "slurm" / template(sub, jobs))]
     return command_line(cluster, args, env, jobs / "jobids.txt")
 
 
