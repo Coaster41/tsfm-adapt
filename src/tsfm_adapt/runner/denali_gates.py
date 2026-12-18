@@ -637,6 +637,24 @@ def _devices(ad) -> dict:
             "stray_tensor_attrs": stray}
 
 
+def _sysinfo() -> dict:
+    """Node load, CPUs this process may use, and the job cgroup's memory use/limit and major faults."""
+    out = {"loadavg": os.getloadavg(), "cpus": len(os.sched_getaffinity(0))}
+    cg = Path("/sys/fs/cgroup")
+    try:
+        rel = Path("/proc/self/cgroup").read_text().strip().split("::")[-1].lstrip("/")
+        d = cg / rel
+        for f in ("memory.current", "memory.max", "memory.swap.current"):
+            if (d / f).exists():
+                out[f] = (d / f).read_text().strip()
+        if (d / "memory.stat").exists():
+            st = dict(l.split() for l in (d / "memory.stat").read_text().splitlines())
+            out.update({k: st.get(k) for k in ("anon", "file", "pgmajfault", "workingset_refault_file")})
+    except Exception as e:  # noqa: BLE001
+        out["cgroup_error"] = repr(e)
+    return out
+
+
 def _fstype(p: Path) -> str:
     import subprocess
     try:
@@ -705,6 +723,25 @@ def gate_l1probe(model: str, device: str, work: Path) -> dict:
         t0 = time.perf_counter()
         s_idx, t_idx = fd.pool_windows(ids)
         r["pool_windows_ids_ms_per_win"] = round((time.perf_counter() - t0) / len(ids) * 1e3, 4)
+        # 214605: np.array(memmap) on ZFS took 63-69 s for 0.4-0.5 GB, and boom pool stayed ~1 ms/window from RAM.
+        # The proposed fix reads the file sequentially (np.load, no mmap); time it, then the full zs_l1 id set
+        # from that array twice (noise), with the job's memory pressure and node load around it.
+        r["sys_before"] = _sysinfo()
+        for tag, root in (("local", local), ("nas", nas)):
+            t0 = time.perf_counter()
+            v = np.load(root / "data" / "processed" / ds / "values.npy")
+            r[f"np_load_{tag}_s"] = round(time.perf_counter() - t0, 2)
+        r["values_gb"] = round(v.nbytes / 1e9, 3)
+        src = WindowSource(fd, C)
+        src.values = v
+        all_ids = fd.zs_l1_ids()
+        for rep in (1, 2):
+            t0 = time.perf_counter()
+            for i in range(0, len(all_ids), 4096):
+                c, _ = src.pool(all_ids[i: i + 4096])
+            r[f"pool_npload_full_rep{rep}_ms_per_win"] = round((time.perf_counter() - t0) / len(all_ids) * 1e3, 4)
+        r["sys_after"] = _sysinfo()
+        del v, src
         src = WindowSource(fd, C)
         c, _ = src.pool(ids[:4096])
         predict(a, c[:eb], fd.H, bf16, eb)  # warm-up
