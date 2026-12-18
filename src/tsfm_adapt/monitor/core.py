@@ -38,6 +38,10 @@ BUDGET_USD = 850.0  # Denali credits: $1,000 loaded until ~12-28 (Coen 12-18); a
 SPEND_THRESHOLDS = (0.5, 0.75, 0.9, 1.0)
 DEADLINE = dt.datetime(2027, 1, 8, tzinfo=dt.timezone.utc)
 NAS_MIN_FREE = 200e9
+# Outputs still to be written, for the NAS free-space alarm (need = max(1.5 x this, NAS_MIN_FREE)). 12-18: markov-2
+# grid done, Denali 294/405; the rest of Denali writes ~80 GB (deltaw ~0.56 GB per M params), so 0.15 TB (Coen OK).
+# The pre-grid A7 estimate (0.8 TB) was never lowered and gave a false alarm at 1.1 TB free.
+STORAGE_REMAINING_TB = 0.15
 LOCAL_MIN_FREE_FRAC = 0.05
 NOT_STARTED_H = 6.0
 MIN_TP_GPU_H = 2.0  # no finish projection before this much work finished in the last 24 h

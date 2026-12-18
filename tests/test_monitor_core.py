@@ -296,3 +296,16 @@ def test_not_started_respects_throttle(tmp_path):
         return any(a.kind == "not_started" for a in _mon(nas, T0).poll())
     assert case(tmp_path / "a", 1)        # 1 started < throttle 2
     assert not case(tmp_path / "b", 2)    # 2 started = throttle; task 2 is queued behind it
+
+
+def test_nas_free_threshold_with_current_estimate(tmp_path, monkeypatch):
+    """12-18: 1.1 TB free is enough for the ~80 GB Denali still writes (alarm at 1.5 x 0.15 TB = 225 GB);
+    the stale 0.8 TB default gave a false alarm."""
+    from tsfm_adapt.monitor import core
+    import shutil
+    usage = shutil.disk_usage(tmp_path)
+    m = _mon(tmp_path, T0, storage_remaining_bytes=core.STORAGE_REMAINING_TB * 1e12)
+    monkeypatch.setattr(core.shutil, "disk_usage", lambda p: usage._replace(free=int(1.1e12)))
+    assert "nas_free" not in _kinds(m.check_disk())
+    monkeypatch.setattr(core.shutil, "disk_usage", lambda p: usage._replace(free=int(0.2e12)))
+    assert "nas_free" in _kinds(m.check_disk())

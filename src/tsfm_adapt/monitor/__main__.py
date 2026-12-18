@@ -11,7 +11,7 @@ Run ``poll`` every 10-15 min from the lead session (e.g. ``/loop 15m``) and send
 push notification (it carries the copy-paste fix). Run ``report`` once a day and push its first lines.
 Options: --usd-per-gpu-h (default $TSFM_DENALI_USD_PER_GPU_H, else TSFM_USD_PER_GPU_H in configs/cluster/denali.env,
 $0.62 on spot.p),
---budget-usd (850), --storage-remaining-tb (A7 estimate of outputs still to be written).
+--budget-usd (850), --storage-remaining-tb (outputs still to be written; core.STORAGE_REMAINING_TB).
 """
 
 from __future__ import annotations
@@ -21,7 +21,7 @@ import os
 import sys
 from pathlib import Path
 
-from tsfm_adapt.monitor.core import BUDGET_USD, Monitor
+from tsfm_adapt.monitor.core import BUDGET_USD, STORAGE_REMAINING_TB, Monitor
 
 
 def main(argv=None) -> int:
@@ -31,7 +31,7 @@ def main(argv=None) -> int:
     ap.add_argument("--grafana", choices=("auto", "on", "off"), default="auto")
     ap.add_argument("--usd-per-gpu-h", type=float, default=None)
     ap.add_argument("--budget-usd", type=float, default=BUDGET_USD)
-    ap.add_argument("--storage-remaining-tb", type=float, default=0.8)
+    ap.add_argument("--storage-remaining-tb", type=float, default=STORAGE_REMAINING_TB)
     ap.add_argument("--state", default=None, help="state file (default status/monitor/state.json)")
     ap.add_argument("--spend-clusters", default="denali", help="billed clusters (tests: denali,markov2)")
     a = ap.parse_args(argv)
