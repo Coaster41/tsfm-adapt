@@ -199,3 +199,25 @@ def test_gate_timing_keeps_first_error_when_cuda_context_dies(monkeypatch):
     assert r["train"][0]["error"] == "RuntimeError: first error" and r["train"][0]["method"] == "head"
     assert "first error" in r["train"][0]["traceback"] and "boom" in r["train"][0]["traceback"]
     assert dg._empty_cache().startswith("empty_cache: RuntimeError: CUDA error")
+
+
+def test_gate_variants_runs_each_variant_in_its_own_process(monkeypatch, capsys, tmp_path):
+    """Diagnostic for the chronos3 cuBLAS fault (214360/214366): a crashed variant (sticky CUDA error, no JSON)
+    is recorded as failed and the next variant still runs."""
+    import subprocess
+    import types
+
+    def fake_run(cmd, **kw):
+        v = cmd[cmd.index("--variant") + 1]
+        if v == "base":
+            return types.SimpleNamespace(returncode=1, stdout="", stderr="CUBLAS_STATUS_INTERNAL_ERROR")
+        return types.SimpleNamespace(returncode=0, stdout=json.dumps({"variant": v, "pass": True}) + "\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    r = dg.gate_variants("chronos3-25m", "cuda", tmp_path)
+    assert [x["variant"] for x in r["rows"]] == list(dg.VARIANTS)
+    assert "base" not in r["variants_ok"] and "fp32" in r["variants_ok"]
+    assert "CUBLAS_STATUS_INTERNAL_ERROR" in r["rows"][0]["error"]
+    monkeypatch.setattr(dg, "variant_run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    assert dg.main(["variant", "--model", "m", "--variant", "fp32", "--device", "cpu"]) == 1
+    assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["error"] == "RuntimeError: boom"

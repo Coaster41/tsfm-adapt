@@ -431,6 +431,91 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
     return {"pass": ok, "train": rows, "inference": inf, "steps": steps, "warmup": TIMING_WARMUP}
 
 
+VARIANTS = ("base", "fp32", "plain_only", "ups_only", "ups_dup", "efficient_attn", "eval_nograd")
+
+
+def variant_run(model: str, variant: str, device: str, steps: int = 3) -> dict:
+    """One training-step pattern of the timing gate's failing case (head, C 2048, electricity_h, batch 32, bf16)
+    with one thing changed; run in its own process (a sticky CUDA error ends the process, not the experiment).
+    Batches are split into rows that the model upsamples (stripped length <= 1024) and plain rows, as the
+    Chronos-3 adapter does."""
+    import torch
+    from tsfm_adapt.contracts.runspec import BATCH_SIZE
+    from tsfm_adapt.finetune import protocol as P
+    from tsfm_adapt.finetune.loop import scaled_pinball
+    from tsfm_adapt.finetune.methods import apply_method
+    from tsfm_adapt.finetune.runloop import setup_determinism
+    setup_determinism()
+    fd = _fd(TIMING_DATASETS[2048])
+    ad, Cu = _load(model, device, fd)
+    apply_method(ad, "head", P.LORA_RANK)
+    ad.module.train(variant != "eval_nograd")
+    if variant == "efficient_attn" and hasattr(ad, "_forward"):
+        ad.forward = ad._forward  # skip the adapter's sdpa_kernel([MATH]) in train mode
+    ctx, y = _windows(fd, Cu, steps * BATCH_SIZE)
+    c_all, y_all = torch.from_numpy(ctx), torch.from_numpy(y)
+    obs = torch.isfinite(c_all)
+    length = torch.where(obs.any(-1), c_all.shape[-1] - obs.int().argmax(-1), 0)
+    params = [p for p in ad.module.parameters() if p.requires_grad]
+    levels = torch.tensor(ad.quantile_levels, device=device)
+    out = {"variant": variant, "steps": 0, "rows": []}
+    for i in range(steps):
+        b = slice(i * BATCH_SIZE, (i + 1) * BATCH_SIZE)
+        c, t, ups = c_all[b], y_all[b], length[b] <= 1024
+        if variant == "plain_only":
+            c, t = c[~ups], t[~ups]
+        elif variant in ("ups_only", "ups_dup"):
+            c, t = c[ups], t[ups]
+            if variant == "ups_dup":
+                c, t = c.repeat(2, 1), t.repeat(2, 1)
+        out["rows"].append(len(c))
+        if not len(c):
+            continue
+        c, t = c.to(device), t.to(device)
+        with torch.autocast(device, torch.bfloat16, enabled=variant != "fp32" and device == "cuda"), \
+                torch.set_grad_enabled(variant != "eval_nograd"):
+            q = ad.forward_train(c, t, fd.H) if variant != "eval_nograd" else ad.forward(c, fd.H)
+            loss = scaled_pinball(q.float(), t, c, levels)
+        if variant != "eval_nograd":
+            loss.backward()
+            for p_ in params:
+                p_.grad = None
+        if device == "cuda":
+            torch.cuda.synchronize()
+        out["steps"] += 1
+    out["pass"] = True
+    return out
+
+
+def gate_variants(model: str, device: str, work: Path) -> dict:
+    """Diagnostic (opt-in part ``variants``): which change makes the failing case run. Not a gate: pass = ran."""
+    import subprocess
+    rows = []
+    for v in VARIANTS:
+        t0 = time.time()
+        p = subprocess.run([sys.executable, "-m", "tsfm_adapt.runner.denali_gates", "variant", "--model", model,
+                            "--variant", v, "--device", device], capture_output=True, text=True, timeout=1800)
+        last = (p.stdout.strip().splitlines() or [""])[-1]
+        try:
+            r = json.loads(last)
+        except ValueError:
+            r = {"variant": v, "pass": False, "error": (p.stderr or p.stdout)[-1500:]}
+        r.update(rc=p.returncode, wall_s=round(time.time() - t0, 1))
+        rows.append(r)
+        print(json.dumps({"variant": v, "pass": r.get("pass"), "rc": p.returncode}), flush=True)
+    return {"pass": True, "rows": rows, "variants_ok": [r["variant"] for r in rows if r.get("pass")]}
+
+
+def variant_cmd(a) -> int:
+    try:
+        r = variant_run(a.model, a.variant, a.device)
+    except Exception as e:  # noqa: BLE001
+        r = {"variant": a.variant, "pass": False, "error": f"{type(e).__name__}: {e}"[:800],
+             "traceback": traceback.format_exc()[-2500:]}
+    print(json.dumps(r), flush=True)
+    return 0 if r["pass"] else 1
+
+
 def model_cmd(a) -> int:
     import torch
     res = {"model": a.model, "utc_start": _now(), "host": os.uname().nodename, "parts": {}}
@@ -449,8 +534,9 @@ def model_cmd(a) -> int:
     funcs = {"parity": lambda: gate_parity(a.model, device),
              "determinism": lambda: gate_determinism(a.model, device, work, a.det_steps),
              "probe": lambda: gate_probe(a.model),
-             "timing": lambda: gate_timing(a.model, device, (res["parts"].get("probe") or {}).get("proposed_eval_batch"))}
-    for p in ("probe", "parity", "determinism", "timing"):  # probe first: timing uses its batch
+             "timing": lambda: gate_timing(a.model, device, (res["parts"].get("probe") or {}).get("proposed_eval_batch")),
+             "variants": lambda: gate_variants(a.model, device, work)}
+    for p in ("probe", "parity", "determinism", "timing", "variants"):  # probe first: timing uses its batch
         if p not in parts:
             continue
         t0 = time.time()
@@ -661,6 +747,10 @@ def main(argv=None) -> int:
     p.add_argument("--parts", default="probe,parity,determinism,timing")
     p.add_argument("--det-steps", type=int, default=DET_STEPS)
     p.add_argument("--allow-cpu", action="store_true", help="tests only (no GPU)")
+    p = sp.add_parser("variant")
+    p.add_argument("--model", required=True)
+    p.add_argument("--variant", required=True, choices=VARIANTS)
+    p.add_argument("--device", default="cuda")
     p = sp.add_parser("verify")
     p.add_argument("--submission", required=True)
     p.add_argument("--task", type=int, required=True)
@@ -686,7 +776,7 @@ def main(argv=None) -> int:
     p.add_argument("--shell-error", action="append")
     p.add_argument("--out", type=Path, required=True)
     a = ap.parse_args(argv)
-    return {"plan": plan, "model": model_cmd, "verify": verify_cmd, "preempt-ref": preempt_ref,
+    return {"plan": plan, "model": model_cmd, "variant": variant_cmd, "verify": verify_cmd, "preempt-ref": preempt_ref,
             "preempt-compare": preempt_compare, "finalize": finalize}[a.cmd](a)
 
 
