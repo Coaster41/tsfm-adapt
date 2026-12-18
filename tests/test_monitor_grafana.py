@@ -215,3 +215,22 @@ def test_http_error_body_is_reported(monkeypatch):
     monkeypatch.setattr(g.urllib.request, "urlopen", boom)
     with pytest.raises(ValueError, match="HTTP 400: bad_data: end timestamp must not be before start time"):
         g.Prom(gap_s=0).query_range("x", 2, 1)
+
+
+def test_empty_queue_alert_skips_gates_and_stale_gaps(tmp_path):
+    """12-18: the queue was empty for a while, then new gates jobs were submitted in the same window. No alert
+    for the refilled gap, and gates submissions (chosen tasks only, on purpose) never get resubmit lines."""
+    nas = tmp_path
+    _submitted(nas)
+    # empty, then back: stale
+    tl = _tl([(0, 5, {"running": 1}), (20, 25, {"running": 2})])
+    m = _mon(nas, 25)
+    m.state["grafana"] = {"last_end": S0 - 60, "present": True, "vals": {"running": 1}}
+    assert not [a for a in g.check(m, FakeProm(tl)) if a.kind == "denali_done"]
+    # empty to the end, but the only unfinished submission is a gates one: no resubmit
+    (nas / "jobs" / "denali-a" / "gates.tsv").write_text("0\tenv\t-\tt00-env\n")
+    tl = _tl([(0, 5, {"running": 1})])
+    m = _mon(nas, 25)
+    m.state["grafana"] = {"last_end": S0 - 60, "present": True, "vals": {"running": 1}}
+    e = [a for a in g.check(m, FakeProm(tl)) if a.kind == "denali_done"]
+    assert len(e) == 1 and e[0].severity == "info" and not e[0].fix

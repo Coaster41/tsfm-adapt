@@ -338,7 +338,9 @@ def check(mon, prom: Prom, u: str | None = None, force: bool = False) -> list:
                          f"{_iso(float(new['last_end'])) if new.get('last_end') else 'before ' + _iso(start)}; "
                          "will catch up when it returns"))
     mon.state["grafana"] = new
-    for ev in events:
+    # an empty queue that filled again later in this window is stale news (12-18: new jobs submitted after a gap)
+    back_after = [i for i, ev in enumerate(events) if ev["type"] == "back"]
+    for i, ev in enumerate(events):
         t = ev["t"]
         if ev["type"] == "terminal":
             sev = TERMINAL[ev["state"]]
@@ -350,7 +352,7 @@ def check(mon, prom: Prom, u: str | None = None, force: bool = False) -> list:
             msg, fix = _attribution(mon, t, subs, ev["n"])
             out.append(Alert(f"grafana:{ev['state']}:{t}", "denali_job", sev,
                              f"Denali: {ev['n']} job(s) of {u} entered {ev['state'].upper()} at {_iso(t)}\n{msg}", fix))
-        elif ev["type"] == "empty":
+        elif ev["type"] == "empty" and not any(j > i for j in back_after):
             out.append(_empty_alert(mon, t, subs, u))
     out += requeue_alerts(mon)
     return out
@@ -362,6 +364,8 @@ def _empty_alert(mon, t: float, subs: dict, u: str):
     from tsfm_adapt.settings import load_settings
     todo = []
     for name, (sub, tasks) in sorted(subs.items()):
+        if mon.is_gates(name):  # gates run chosen tasks on purpose; their results are checked by check_gates
+            continue
         idx = sm.unfinished(sm.task_states(mon.nas, sub, tasks))
         if idx:
             todo.append((name, sub, idx))
