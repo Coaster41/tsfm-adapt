@@ -4,6 +4,7 @@ when the user has no jobs."""
 
 from __future__ import annotations
 
+import pytest
 import datetime as dt
 import json
 import re
@@ -193,3 +194,24 @@ def test_denali_load_line():
     assert g.load_line(d).startswith("Denali: submit now | idle GPUs we may use 59/80")
     p2 = FakeProm({}, instant={**inst, r"^sum\(slurm_node_gpus\{.*- ": [{"value": [0, "3"]}]})
     assert g.denali_load(p2, u="ctadler", exclude="", history=False)["advice"] == "expect queueing"
+
+
+def test_repoll_within_the_minute_sends_no_query(tmp_path):
+    """12-18: a second poll in the same minute as the last sample made start > end and Prometheus answered 400,
+    reported as "Grafana not reachable". Nothing new to read: no request, no alert."""
+    nas = tmp_path
+    _submitted(nas)
+    m = _mon(nas, 30)
+    m.state["grafana"] = {"last_end": S0 + 30 * 60, "present": True, "vals": {"running": 1}}
+    p = FakeProm({})
+    assert g.check(m, p) == [] and p.calls == []
+
+
+def test_http_error_body_is_reported(monkeypatch):
+    import io, urllib.error
+    def boom(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 400, "Bad Request", {}, io.BytesIO(
+            b'{"status":"error","errorType":"bad_data","error":"end timestamp must not be before start time"}'))
+    monkeypatch.setattr(g.urllib.request, "urlopen", boom)
+    with pytest.raises(ValueError, match="HTTP 400: bad_data: end timestamp must not be before start time"):
+        g.Prom(gap_s=0).query_range("x", 2, 1)

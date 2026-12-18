@@ -90,6 +90,12 @@ class Prom:
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
                 d = json.load(r)
+        except urllib.error.HTTPError as e:  # Prometheus says why in the body (e.g. a bad time range)
+            try:
+                body = json.loads(e.read() or b"{}")
+            except ValueError:
+                body = {}
+            raise ValueError(f"prometheus HTTP {e.code}: {body.get('errorType')}: {body.get('error')}") from e
         finally:
             self._last = time.monotonic()
             self.requests += 1
@@ -312,6 +318,8 @@ def check(mon, prom: Prom, u: str | None = None, force: bool = False) -> list:
         return []
     now = mon.now.timestamp()
     start, end, capped = window(gs, now)
+    if start > end:  # polled again within the minute after the last sample: nothing new (Prometheus 400s on it)
+        return []
     day = mon.now.strftime("%Y-%m-%d")
     out = []
     try:
