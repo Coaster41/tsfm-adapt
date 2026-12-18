@@ -234,3 +234,28 @@ def test_empty_queue_alert_skips_gates_and_stale_gaps(tmp_path):
     m.state["grafana"] = {"last_end": S0 - 60, "present": True, "vals": {"running": 1}}
     e = [a for a in g.check(m, FakeProm(tl)) if a.kind == "denali_done"]
     assert len(e) == 1 and e[0].severity == "info" and not e[0].fix
+
+
+def test_gates_sbatch_marker_uses_gate_results(tmp_path):
+    """214748: gates tasks never write runner start events; one with a gate result is not a candidate, one without
+    is reported as 'no gate result yet' (not as a runner that never started)."""
+    nas = tmp_path
+    _submitted(nas)
+    (nas / "jobs" / "denali-a" / "gates.tsv").write_text("0\\tenv\\t-\\n")
+    for task in (2, 3):
+        d = nas / "status" / "sbatch" / "denali" / f"100_{task}"
+        d.mkdir(parents=True)
+        (d / "sbatch-start-r0.json").write_text(json.dumps({"event": "sbatch_start", "utc": (T0 + dt.timedelta(minutes=9)).isoformat(),
+                                                            "host": "denali-3", "job_key": f"100_{task}", "restart_count": 0,
+                                                            "submission": "denali-a"}))
+    gd = nas / "status" / "denali_gates"
+    gd.mkdir(parents=True)
+    (gd / "100_t02-env.json").write_text(json.dumps({"array_job_id": "100", "task": 2, "name": "t02-env", "pass": True,
+                                                     "submission": "denali-a", "utc": (T0 + dt.timedelta(minutes=10)).isoformat()}))
+    tl = _tl([(9, 10, {"running": 1}), (10, 15, {"failed": 1})])
+    m = _mon(nas, 20)
+    m.state["grafana"] = {"last_end": S0 + 8 * 60, "present": False}
+    al = g.check(m, FakeProm(tl))
+    f = [a for a in al if a.key.startswith("grafana:failed")]
+    assert len(f) == 1 and "100_2" not in f[0].message and "never wrote a start" not in f[0].message
+    assert "100_3" in f[0].message and "no gate result yet" in f[0].message

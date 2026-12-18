@@ -255,10 +255,18 @@ def candidates(mon, t: float, subs: dict) -> list[dict]:
             out.append({"key": k, "sub": r.get("submission") or "?",
                         "why": f"gate {r.get('name')} failed at {_iso(tg)}: {'; '.join(mon.gate_failures(r))}"})
     started = set(by)
+    # gates tasks (env, model) do not go through the array runner: they report one gate result file per task instead
+    gated = {f"{r.get('array_job_id')}_{r.get('task')}" for r in mon.gate_results()}
     for k, m in sbatch_markers(mon).items():
         tm = _ts(m.get("utc"))
         if k not in started and not any(x.startswith(k + ".p") for x in started) and tm is not None and tm <= t + MATCH_AFTER_S:
-            out.append({"key": k, "sub": m.get("submission") or "?",
+            sub = m.get("submission") or "?"
+            if mon.is_gates(sub):
+                if k not in gated:
+                    out.append({"key": k, "sub": sub,
+                                "why": f"gate task started on {m.get('host')} at {_iso(tm)}, no gate result yet"})
+                continue
+            out.append({"key": k, "sub": sub,
                         "why": f"sbatch started on {m.get('host')} at {_iso(tm)} but the runner never wrote a start event"})
     return out
 
