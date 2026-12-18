@@ -109,4 +109,14 @@ criterion (gates `dn-gates-31598e1-pardiag`, job 214590, image `tsfm-ea511d14fe7
 
 C 2048 / H 48 passes for all three; fp32 forecast parity <= 0.0006 and validation-loss parity <= 0.0004 everywhere.
 The misses come from the Chronos-3 adapter rounding all-integer series: bf16 rounding moves a few small counts by one
-unit. Recorded as a Denali deviation (bf16 rounding), not a code difference.
+unit. Recorded as a Denali deviation (bf16 rounding), not a code difference. Confirmed unchanged in the full clean gates
+`dn-gates-f12296f` (job 214748, 12-18).
+
+### Gate artefact (not a Denali deviation): Moirai-2 parity on ilinet C 512 (lead, 12-18)
+G-parity fails for moirai2-11m on ilinet C 512 / H 8 with `run_forecast_rel_p99` 0.208 (max 1.60), 2 of 174 windows
+over 0.05 (gates 214270 and 214748, identical). Both windows have one observed point of history (511 leading NaN) and a
+reference forecast max |q| of about 1e-6, so the per-window scale s_w is about 1e-6 and bf16 noise reads as a relative
+error above 1. The other windows: full-history p99 0.013. fp32 forecast parity 1.7e-4, validation-loss parity 0.0025
+(tolerance 0.02); C 2048 / H 48 passes. The same comparison on markov-2's CPU (bf16 vs fp32 `predict`, same 174
+windows) gives p99 0.229 and the same max 1.6026, so it is hardware-independent: a property of the metric on near-zero
+forecasts, not a cluster difference. The criterion is not changed after seeing results (as for Chronos-3); no code change.
