@@ -661,6 +661,48 @@ def _sysinfo() -> dict:
     return out
 
 
+def _alloc_timing(reps: int = 10) -> dict:
+    """ms and minor page faults per np.full of 31 / 32 / 64 MiB (fresh kernel pages above glibc's threshold)."""
+    import resource
+    import numpy as np
+    out = {}
+    for mib in (31, 32, 64):
+        n = mib * (1 << 20) // 4
+        f0, t0 = resource.getrusage(resource.RUSAGE_SELF).ru_minflt, time.perf_counter()
+        for _ in range(reps):
+            a = np.full(n, np.nan, np.float32)
+            del a
+        out[f"{mib}MiB"] = {"ms": round((time.perf_counter() - t0) / reps * 1e3, 2),
+                            "minflt": (resource.getrusage(resource.RUSAGE_SELF).ru_minflt - f0) // reps}
+    return out
+
+
+def _pool_child(ds: str, root: Path, C: int, env: dict, n: int = 16384) -> dict:
+    """Window assembly (in-RAM values, first n zs_l1 ids) in a fresh interpreter with extra env (glibc malloc
+    settings are read at process start)."""
+    import subprocess
+    code = (
+        "import json,resource,sys,time\n"
+        "import numpy as np\n"
+        "from pathlib import Path\n"
+        "from tsfm_adapt.contracts.tables import FrozenDataset\n"
+        "from tsfm_adapt.finetune.frozen_windows import WindowSource\n"
+        f"fd=FrozenDataset.open({ds!r}, nas_root=Path({str(root)!r}), verify=False)\n"
+        f"src=WindowSource(fd,{int(C)}); src.values=np.load(fd.processed/'values.npy')\n"
+        f"ids=fd.zs_l1_ids()[:{int(n)}]\n"
+        "f0=resource.getrusage(resource.RUSAGE_SELF).ru_minflt; t0=time.perf_counter()\n"
+        "for i in range(0,len(ids),4096): src.pool(ids[i:i+4096])\n"
+        "print(json.dumps({'ms_per_win': round((time.perf_counter()-t0)/len(ids)*1e3,4),"
+        " 'minflt_per_win': round((resource.getrusage(resource.RUSAGE_SELF).ru_minflt-f0)/len(ids),2)}))\n")
+    try:
+        p = subprocess.run([sys.executable, "-c", code], env={**os.environ, **env}, capture_output=True, text=True,
+                           timeout=1200)
+        return json.loads(p.stdout.strip().splitlines()[-1]) if p.returncode == 0 else {"rc": p.returncode,
+                                                                                         "stderr": p.stderr[-800:]}
+    except Exception as e:  # noqa: BLE001
+        return {"error": repr(e)}
+
+
 def _fstype(p: Path) -> str:
     import subprocess
     try:
@@ -749,6 +791,14 @@ def gate_l1probe(model: str, device: str, work: Path) -> dict:
             r[f"pool_npload_full_rep{rep}_ms_per_win"] = round((time.perf_counter() - t0) / len(all_ids) * 1e3, 4)
         r["sys_after"] = _sysinfo()
         del v, src
+        # 214613: np.load is fast (0.65 s) yet boom pool stays ~1 ms/window from RAM while freshretailnet (C 512)
+        # is 0.0015. A 4096 x 2048 float32 chunk is exactly 32 MiB, glibc's largest mmap threshold: every chunk
+        # gets fresh pages from the kernel. Time page-faulting allocations below/above it, and pool in a child
+        # process with glibc told to keep reusing heap memory.
+        r["alloc"] = _alloc_timing()
+        r["pool_child"] = {k: _pool_child(ds, local, C, env) for k, env in (
+            ("default", {}),
+            ("malloc_keep", {"MALLOC_MMAP_THRESHOLD_": str(1 << 30), "MALLOC_TRIM_THRESHOLD_": str(1 << 30)}))}
         src = WindowSource(fd, C)
         c, _ = src.pool(ids[:4096])
         predict(a, c[:eb], fd.H, bf16, eb)  # warm-up
