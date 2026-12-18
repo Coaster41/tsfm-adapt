@@ -1,25 +1,31 @@
 # Denali commands (generated; do not edit by hand)
 
-Generated 2026-12-17T13:05:19Z by `python -m tsfm_adapt.runner.denali_report` / `denali_gates plan`. Denali lines: paste on denali-submit (each is one line, logs its job ID to the NAS with `tee -a`). markov-2 lines: run in the repo with `PYTHONPATH=src $TSFM_PYTHON` (venv) on markov-2.
+Generated 2026-12-18T05:32:15Z by `python -m tsfm_adapt.runner.denali_report` / `denali_gates plan`. Denali lines: paste on denali-submit (each is one line, logs its job ID to the NAS with `tee -a`). markov-2 lines: run in the repo with `PYTHONPATH=src $TSFM_PYTHON` (venv) on markov-2.
 
 Concurrency: every Denali array carries an explicit `%N` throttle; nothing grabs free GPUs beyond it. STEP 1: %8. STEP 3a: 6 tasks at once. STEP 3b: %16 (one array, tasks in priority order). Re-submits keep the throttle.
 
 ## STEP 1: gates (Denali)
 
-What: env check, per-model G-parity / G-determinism / eval-batch probe / timing / mini cell, data staging smoke of all 33 datasets, preemption test. dn-gates-80425e1: 19 gate tasks (%8 at once), release 80425e1f5a, image tsfm-798541bad544.sif; A5000-based estimate 13.6 GPU-h (~$8); hard ceiling 38 GPU-h (~$24) if every task ran into its 2 h limit.
+What: env check, per-model G-parity / G-determinism / eval-batch probe / timing / mini cell, data staging smoke of all 33 datasets, preemption test. dn-gates-f12296f: 19 gate tasks (%8 at once), release f12296fc3b, image tsfm-ea511d14fe78.sif; A5000-based estimate 13.6 GPU-h (~$8); hard ceiling 38 GPU-h (~$24) if every task ran into its 2 h limit.
 
 Before: credits loaded; `squeue -u $USER` empty of old tsfm jobs.
 
 ```bash
-TSFM_CLUSTER=denali TSFM_SUBMISSION=dn-gates-80425e1 TSFM_RELEASE=80425e1f5a4e15b49ddad226910cd51e2703fa01 TSFM_RELEASE_DIR=/extra/datalab_scratch0/ctadler/tsfm-adapt/releases/80425e1f5a4e15b49ddad226910cd51e2703fa01 TSFM_IMAGE=tsfm-798541bad544.sif TSFM_IMAGE_SHA256=798541bad544246f69d66ae744c0a3973b9610304fac4e04e75d00ec906c32b3 TSFM_PACK=1 sbatch --parsable --job-name=tsfm-dn-gates-80425e1 --partition=spot.p --qos=normal --account=denali_datalab.a '--exclude=denali-[11-16]' --gres=gpu:1 --cpus-per-task=16 --mem=150G --requeue --chdir=/tmp --time=02:00:00 --array=0-18%8 --output=/extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-80425e1/logs/%A_%a.out --open-mode=append /extra/datalab_scratch0/ctadler/tsfm-adapt/releases/80425e1f5a4e15b49ddad226910cd51e2703fa01/scripts/slurm/denali_gates.sbatch | tee -a /extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-80425e1/jobids.txt
+TSFM_CLUSTER=denali TSFM_SUBMISSION=dn-gates-f12296f TSFM_RELEASE=f12296fc3bd61062c04a540b2c5102ecffaa971e TSFM_RELEASE_DIR=/extra/datalab_scratch0/ctadler/tsfm-adapt/releases/f12296fc3bd61062c04a540b2c5102ecffaa971e TSFM_IMAGE=tsfm-ea511d14fe78.sif TSFM_IMAGE_SHA256=ea511d14fe785279c8e5014530bf6e20f11056ace440804527826da9f32971ec TSFM_PACK=1 sbatch --parsable --job-name=tsfm-dn-gates-f12296f --partition=spot.p --qos=normal --account=denali_datalab.a '--exclude=denali-[11-16]' --gres=gpu:1 --cpus-per-task=16 --mem=150G --requeue --chdir=/tmp --time=02:00:00 --array=0-18%8 --output=/extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-f12296f/logs/%A_%a.out --open-mode=append /extra/datalab_scratch0/ctadler/tsfm-adapt/releases/f12296fc3bd61062c04a540b2c5102ecffaa971e/scripts/slurm/denali_gates.sbatch | tee -a /extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-f12296f/jobids.txt
 ```
 
-Check: `sacct -j <jobid> --format=JobID,State,Elapsed,ExitCode,NodeList` (all COMPLETED; FAILED = a gate failed, its JSON says why). Results: `$NAS_ROOT/status/denali_gates/<jobid>_<task>.json`; logs `$NAS_ROOT/jobs/dn-gates-80425e1/logs/`.
+Check: `sacct -j <jobid> --format=JobID,State,Elapsed,ExitCode,NodeList` (all COMPLETED; FAILED = a gate failed, its JSON says why). Results: `$NAS_ROOT/status/denali_gates/<jobid>_<task>.json`; logs `$NAS_ROOT/jobs/dn-gates-f12296f/logs/`.
+
+Re-run only the failed/missing tasks [1, 2, 3, 9] (same release; runner parts skip finished runs):
+
+```bash
+TSFM_CLUSTER=denali TSFM_SUBMISSION=dn-gates-f12296f TSFM_RELEASE=f12296fc3bd61062c04a540b2c5102ecffaa971e TSFM_RELEASE_DIR=/extra/datalab_scratch0/ctadler/tsfm-adapt/releases/f12296fc3bd61062c04a540b2c5102ecffaa971e TSFM_IMAGE=tsfm-ea511d14fe78.sif TSFM_IMAGE_SHA256=ea511d14fe785279c8e5014530bf6e20f11056ace440804527826da9f32971ec TSFM_PACK=1 sbatch --parsable --job-name=tsfm-dn-gates-f12296f --partition=spot.p --qos=normal --account=denali_datalab.a '--exclude=denali-[11-16]' --gres=gpu:1 --cpus-per-task=16 --mem=150G --requeue --chdir=/tmp --time=02:00:00 --array=1-3,9%8 --output=/extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-f12296f/logs/%A_%a.out --open-mode=append /extra/datalab_scratch0/ctadler/tsfm-adapt/releases/f12296fc3bd61062c04a540b2c5102ecffaa971e/scripts/slurm/denali_gates.sbatch | tee -a /extra/datalab_scratch0/ctadler/tsfm-adapt/jobs/dn-gates-f12296f/jobids.txt
+```
 
 ## STEP 2: report (markov-2)
 
 ```bash
-python -m tsfm_adapt.runner.denali_report report --gates dn-gates-80425e1
+python -m tsfm_adapt.runner.denali_report report --gates dn-gates-f12296f
 ```
 
 Writes `$NAS_ROOT/denali/GATES_REPORT.md`. Then, after reading it:
@@ -31,20 +37,22 @@ python -m tsfm_adapt.runner.denali_report apply-eval   # Denali eval batches int
 Commit, `bash scripts/slurm/release.sh`, then:
 
 ```bash
-python -m tsfm_adapt.runner.denali_report finalize --gates dn-gates-80425e1 --release <new release sha>
+python -m tsfm_adapt.runner.denali_report finalize --gates dn-gates-f12296f --release <new release sha>
 ```
 
 That writes the STEP 3 submissions and rewrites this file with their lines.
+
+Report summary: all pass = False; Denali share 4446 cells, expected 1,278 GPU-h ($792), p90 1,564 GPU-h ($969); days @16 GPUs 3.4 (p90 4.2); --time 13 h.
 
 ## STEP 3a: bridge cells, Denali half
 
 (generated by STEP 2 finalize)
 
-Provisional (A5000 cost model, before the Pro 6000 is measured): 6 cells, expected 1.9 GPU-h ($1), worst 4.7 GPU-h. Check before 3b: `bridge compare` PASS.
+Provisional (A5000 cost model, before the Pro 6000 is measured): 6 cells, expected 1.1 GPU-h ($1), worst 2.1 GPU-h. Check before 3b: `bridge compare` PASS.
 
 ## STEP 3b: grid (Denali)
 
 (generated by STEP 2 finalize)
 
-Provisional (A5000 cost model, upper bound if the Pro 6000 is faster): 4446 cells, expected 2,301 GPU-h ($1,427), worst 7,304 GPU-h ($4,529); at 16 GPUs ≈ 6.1 days. Check before: gates all PASS, report read, eval batches applied in a new release, bridge relocated.
+Provisional (A5000 cost model, upper bound if the Pro 6000 is faster): 4446 cells, expected 1,244 GPU-h ($771), worst 3,187 GPU-h ($1,976); at 16 GPUs ≈ 3.3 days. Check before: gates all PASS, report read, eval batches applied in a new release, bridge relocated.
 
