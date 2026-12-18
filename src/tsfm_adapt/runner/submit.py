@@ -37,7 +37,9 @@ SBATCH_FLAGS = {
     "denali": lambda v: [f"--partition={v['TSFM_SLURM_PARTITION']}", f"--qos={v['TSFM_SLURM_QOS']}",
                          f"--account={v['TSFM_SLURM_ACCOUNT']}", f"--exclude={v['TSFM_SLURM_EXCLUDE']}",
                          "--gres=gpu:1", f"--cpus-per-task={v['TSFM_SLURM_CPUS']}", f"--mem={v['TSFM_SLURM_MEM']}",
-                         "--requeue"],
+                         "--requeue", "--chdir=/tmp"],
+    # --chdir=/tmp: 214204 (12-17) submitted from /home/ctadler was held "user env retrieval failed" on every
+    # task while the same flags from /tmp ran (214233/4); the scripts use absolute paths only.
     # One GPU's share of markov-2 is 8 CPUs / 62 GB (64 CPUs, 500 GB, 8 A5000): packed k runner processes
     # get 2 CPUs and 14 GB host memory each, at least 8 CPUs / 48G. low.p is preemptible (PreemptMode=REQUEUE).
     "markov2": lambda v: [f"--partition={v.get('_partition') or v['TSFM_SLURM_PARTITION']}",

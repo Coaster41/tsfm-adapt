@@ -79,7 +79,7 @@ def test_sbatch_line_denali_m7_flags(tmp_path):
     from tsfm_adapt.settings import load_settings
     line = sm.sbatch_line(sub, tmp_path, load_settings("denali").values, [0, 1, 2, 9])
     for flag in ("--partition=spot.p", "--qos=normal", "--account=denali_datalab.a", "'--exclude=denali-[11-16]'",
-                 "--gres=gpu:1", "--cpus-per-task=16", "--mem=150G", "--requeue", "--time=23:00:00",
+                 "--gres=gpu:1", "--cpus-per-task=16", "--mem=150G", "--requeue", "--chdir=/tmp", "--time=23:00:00",
                  "--array=0-2,9%8", "--parsable", "grid_denali.sbatch", "| tee -a"):
         assert flag in line, flag
     assert "\n" not in line

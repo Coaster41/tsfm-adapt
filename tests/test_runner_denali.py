@@ -101,7 +101,7 @@ def test_gates_plan_and_finalize(tmp_path, monkeypatch, capsys):
     assert len(data_ds) == 33
     assert all(g["est_s_a5000"] <= dg.TASK_CAP_S for g in gj["tasks"] if g["kind"] == "data")
     line = (nas / "jobs" / "g1" / "submit.txt").read_text()
-    assert "--array=0-" in line and "%8" in line and "--requeue" in line and "denali_gates.sbatch" in line
+    assert "--array=0-" in line and "%8" in line and "--requeue" in line and "--chdir=/tmp" in line and "denali_gates.sbatch" in line
     assert "spot.p" in line and "--exclude=denali-[11-16]" in line and "--time=02:00:00" in line and "tee -a" in line
     tsv = (nas / "jobs" / "g1" / "gates.tsv").read_text().splitlines()
     assert len(tsv) == len(gj["tasks"]) and tsv[1].split("\t")[1] == "model"
