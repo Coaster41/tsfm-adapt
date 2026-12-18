@@ -50,16 +50,22 @@ def test_measured_tables_override_a5000(tables):
     assert fast == pytest.approx(2000 * 0.01 + (1 + 80) * 512 * 1e-5 + 2 * 10000 * 1e-5 + cm.RUN_OVERHEAD_S)
 
 
-def test_grid_order_budget_major_part2_full_first(tables):
+def test_grid_order_model_major_budget_order_part2_full_first(tables):
     ds = _ds()
-    cells = dr.denali_cells(ds, models=("moirai2-11m", "tirex2-83m"))
+    cells = dr.denali_cells(ds, models=("moirai2-11m", "tirex2-83m", "chronos3-25m"))
     tasks = dr.pack_grid(cells, ds, 23 * 3600)
-    seq = [(c.budget, c.model, c.method) for t in tasks for c in t.cells]
-    order = [dr.GRID_ORDER.index(b) for b, _, _ in seq]
-    assert order == sorted(order)
-    first_4096 = [x for x in seq if x[0] == 4096]
-    k = max(i for i, x in enumerate(first_4096) if x[1] in PART2 and x[2] == "full")
-    assert all(x[1] in PART2 and x[2] == "full" for x in first_4096[:k + 1])
+    assert all(len({c.model for c in t.cells}) == 1 for t in tasks)  # a task never mixes models
+    seq = [(c.model, c.budget, c.method) for t in tasks for c in t.cells]
+    models = [m for m, _, _ in seq]
+    assert [m for i, m in enumerate(models) if i == 0 or models[i - 1] != m] == ["tirex2-83m", "moirai2-11m", "chronos3-25m"]
+    for m in ("tirex2-83m", "moirai2-11m", "chronos3-25m"):
+        sub = [(b, meth) for mm, b, meth in seq if mm == m]
+        order = [dr.GRID_ORDER.index(b) for b, _ in sub]
+        assert order == sorted(order)
+        if m in PART2:
+            b4096 = [meth for b, meth in sub if b == 4096]
+            k = max(i for i, x in enumerate(b4096) if x == "full")
+            assert all(x == "full" for x in b4096[:k + 1])
     assert [t.task for t in tasks] == list(range(len(tasks)))
     assert sorted(c.cell_id for t in tasks for c in t.cells) == sorted(c.cell_id for c in cells)
 

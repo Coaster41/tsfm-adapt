@@ -39,6 +39,13 @@ P90_COMMON_SIGMA = 0.15      # ... and a common one (all models: loop overheads,
 P90_STEPS_SIGMA = 0.5        # per-run lognormal spread of steps around the expected (capped at step_cap)
 MC_DRAWS = 400
 GRID_ORDER = (4096, 32768, 512, 64)
+# Denali grid model order (Coen 12-18: 1k credits until ~12-28). Model-major, so that whatever the credits don't cover
+# is whole models (one model = one GPU type in results/) that are easy to run on markov-2: first the models that gain
+# most from the Pro 6000 (A5000/Denali expected cost ratio: tirex2 3.6, timesfm3 2.7) and FlowState (largest, memory-
+# tight on the A5000, cells near its time limit), last the small low-gain ones (kairos 1.5, chronos3-46m 1.5, -25m 1.4).
+DENALI_MODEL_PRIORITY = ("tirex2-83m", "timesfm3-331m", "flowstate-r1.1", "timesfm25-200m", "chronos3-156m",
+                         "moirai2-11m", "timestral-209m", "timestral-123m", "timestral-5m", "timestral-28m",
+                         "kairos-23m", "chronos3-46m", "chronos3-25m")
 TIME_MIN_H, TIME_MAX_H = 8, 23
 
 
@@ -167,17 +174,21 @@ def denali_cells(ds: dict, models=DENALI_MODELS) -> list:
 
 
 def pack_grid(cells, ds, time_limit_s: float) -> list:
-    """Budget-major (4096 -> 32768 -> 512 -> 64), Part 2 full FT first within a budget; array index = order."""
+    """Model-major in DENALI_MODEL_PRIORITY (others after, by name); within a model budget order 4096 -> 32768 ->
+    512 -> 64, Part 2 full FT first within a budget; array index = order."""
     from tsfm_adapt.runner import bundles as bd
     from tsfm_adapt.runner.hfcache import PART2
+    present = {c.model for c in cells}
+    models = [m for m in DENALI_MODEL_PRIORITY if m in present] + sorted(present - set(DENALI_MODEL_PRIORITY))
     tasks = []
-    for b in GRID_ORDER:
-        cb = [c for c in cells if c.budget == b]
-        first = [c for c in cb if c.model in PART2 and c.method == "full"]
-        rest = [c for c in cb if not (c.model in PART2 and c.method == "full")]
-        for grp in (first, rest):
-            if grp:
-                tasks += bd.pack(grp, ds, "denali", time_limit_s)
+    for m in models:
+        for b in GRID_ORDER:
+            cb = [c for c in cells if c.model == m and c.budget == b]
+            first = [c for c in cb if c.model in PART2 and c.method == "full"]
+            rest = [c for c in cb if not (c.model in PART2 and c.method == "full")]
+            for grp in (first, rest):
+                if grp:
+                    tasks += bd.pack(grp, ds, "denali", time_limit_s)
     for i, t in enumerate(tasks):
         t.task = i
     return tasks
@@ -499,18 +510,21 @@ def finalize(a) -> int:
     usd = float(v.get("TSFM_USD_PER_GPU_H") or 0.62)
     tag = rel[:7]
     names = {"bridge": f"dn-{tag}-bridge", "grid": f"dn-{tag}-grid"}
-    for n in names.values():
+    for k, n in names.items():
+        if k == "bridge" and a.grid_only:
+            continue
         if (nas.jobs / n / "submission.json").exists():
             raise SystemExit(f"{n} exists (submissions are immutable): use a new release or remove it before anything is submitted")
     bt = bd.pack(br.cells(), ds, "denali", tl_h * 3600)
-    bd.write_submission(nas.jobs, names["bridge"], cluster="denali", tasks=bt, release=rel, image=image, image_sha256=sha,
-                        time_limit_s=tl_h * 3600, throttle=len(bt), usd_per_gpu_h=usd,
-                        note="bridge cells, Denali half (results under $NAS_ROOT/bridge/denali)",
-                        executor_module="tsfm_adapt.runner.bridge")
+    if not a.grid_only:  # --grid-only: the bridge submission exists (and may be running); only the grid is (re)written
+        bd.write_submission(nas.jobs, names["bridge"], cluster="denali", tasks=bt, release=rel, image=image,
+                            image_sha256=sha, time_limit_s=tl_h * 3600, throttle=len(bt), usd_per_gpu_h=usd,
+                            note="bridge cells, Denali half (results under $NAS_ROOT/bridge/denali)",
+                            executor_module="tsfm_adapt.runner.bridge")
     tasks = pack_grid(cells, ds, tl_h * 3600)
     bd.write_submission(nas.jobs, names["grid"], cluster="denali", tasks=tasks, release=rel, image=image, image_sha256=sha,
                         time_limit_s=tl_h * 3600, throttle=a.throttle, usd_per_gpu_h=usd,
-                        note="Denali grid: 13 models, budget order 4096 -> 32768 -> 512 -> 64, Part 2 full FT first")
+                        note="Denali grid: 13 models, model-major (DENALI_MODEL_PRIORITY), budget order 4096 -> 32768 -> 512 -> 64 and Part 2 full FT first within a model")
     lines = {}
     for k, n in names.items():
         sub, tl = bd.read_submission(nas.jobs, n)
@@ -652,6 +666,7 @@ def main(argv=None) -> int:
     p.add_argument("--time", type=int, default=None, help="hours; default from the worst cell (0.7 rule)")
     p.add_argument("--throttle", type=int, default=16)
     p.add_argument("--accept-eval-mismatch", action="store_true")
+    p.add_argument("--grid-only", action="store_true", help="keep the existing bridge submission; write only the grid")
     p.add_argument("--allow-missing-release", action="store_true", help="tests only")
     p.add_argument("--tables-dst", default="", help="tests only (default: the repo's runner/tables, committed by the lead)")
     p = sp.add_parser("commands")
