@@ -677,6 +677,29 @@ def _alloc_timing(reps: int = 10) -> dict:
     return out
 
 
+def _thp_info() -> dict:
+    out = {}
+    for f in ("enabled", "defrag", "khugepaged/defrag"):
+        try:
+            out[f] = Path(f"/sys/kernel/mm/transparent_hugepage/{f}").read_text().strip()
+        except OSError as e:
+            out[f] = repr(e)
+    try:
+        out["buddyinfo"] = Path("/proc/buddyinfo").read_text().strip().splitlines()[:8]
+    except OSError:
+        pass
+    return out
+
+
+def _vmstat() -> dict:
+    keep = ("compact_stall", "compact_fail", "compact_success", "thp_fault_alloc", "thp_fault_fallback",
+            "pgmajfault", "pgfault", "allocstall_normal", "allocstall_movable", "numa_hint_faults")
+    try:
+        return {k: int(v) for k, v in (l.split() for l in Path("/proc/vmstat").read_text().splitlines()) if k in keep}
+    except OSError:
+        return {}
+
+
 def _pool_child(ds: str, root: Path, C: int, env: dict, n: int = 16384) -> dict:
     """Window assembly (in-RAM values, first n zs_l1 ids) in a fresh interpreter with extra env (glibc malloc
     settings are read at process start)."""
@@ -692,8 +715,12 @@ def _pool_child(ds: str, root: Path, C: int, env: dict, n: int = 16384) -> dict:
         f"ids=fd.zs_l1_ids()[:{int(n)}]\n"
         "f0=resource.getrusage(resource.RUSAGE_SELF).ru_minflt; t0=time.perf_counter()\n"
         "for i in range(0,len(ids),4096): src.pool(ids[i:i+4096])\n"
-        "print(json.dumps({'ms_per_win': round((time.perf_counter()-t0)/len(ids)*1e3,4),"
-        " 'minflt_per_win': round((resource.getrusage(resource.RUSAGE_SELF).ru_minflt-f0)/len(ids),2)}))\n")
+        "r={'ms_per_win': round((time.perf_counter()-t0)/len(ids)*1e3,4),"
+        " 'minflt_per_win': round((resource.getrusage(resource.RUSAGE_SELF).ru_minflt-f0)/len(ids),2)}\n"
+        "t0=time.perf_counter()\n"
+        "for _ in range(5): a=np.full(8<<20,np.nan,np.float32); del a\n"
+        "r['alloc32MiB_ms']=round((time.perf_counter()-t0)/5*1e3,2)\n"
+        "print(json.dumps(r))\n")
     try:
         p = subprocess.run([sys.executable, "-c", code], env={**os.environ, **env}, capture_output=True, text=True,
                            timeout=1200)
@@ -796,9 +823,19 @@ def gate_l1probe(model: str, device: str, work: Path) -> dict:
         # gets fresh pages from the kernel. Time page-faulting allocations below/above it, and pool in a child
         # process with glibc told to keep reusing heap memory.
         r["alloc"] = _alloc_timing()
-        r["pool_child"] = {k: _pool_child(ds, local, C, env) for k, env in (
-            ("default", {}),
-            ("malloc_keep", {"MALLOC_MMAP_THRESHOLD_": str(1 << 30), "MALLOC_TRIM_THRESHOLD_": str(1 << 30)}))}
+        # 214693: 32 MiB np.full = 4.9 s (8196 faults, ~0.6 ms each) on denali-1; heap reuse only halved pool time.
+        # numpy madvise(MADV_HUGEPAGE)s large arrays; with THP defrag on madvise a fault on a fragmented node can
+        # stall in direct compaction. Variants per child process, with THP settings and compaction counters.
+        r["thp"] = _thp_info()
+        keep = {"MALLOC_MMAP_THRESHOLD_": str(1 << 30), "MALLOC_TRIM_THRESHOLD_": str(1 << 30)}
+        nohuge = {"NUMPY_MADVISE_HUGEPAGE": "0"}
+        r["pool_child"] = {}
+        for k, env in (("default", {}), ("numpy_nohuge", nohuge), ("malloc_keep", keep),
+                       ("nohuge_keep", {**nohuge, **keep})):
+            v0 = _vmstat()
+            r["pool_child"][k] = _pool_child(ds, local, C, env)
+            v1 = _vmstat()
+            r["pool_child"][k]["vmstat_delta"] = {x: v1.get(x, 0) - v0.get(x, 0) for x in v1}
         src = WindowSource(fd, C)
         c, _ = src.pool(ids[:4096])
         predict(a, c[:eb], fd.H, bf16, eb)  # warm-up
