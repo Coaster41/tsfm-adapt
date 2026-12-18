@@ -217,3 +217,9 @@ def test_gates_results_alert_by_part_name_and_no_runner_resubmit(tmp_path):
     from tsfm_adapt.monitor import grafana
     cs = grafana.candidates(m, (T0 + dt.timedelta(minutes=1)).timestamp(), {})
     assert any(c["key"] == "500_1" and "gate t01-model-m failed" in c["why"] for c in cs)
+    _ev(nas, "denali", "501_0", "start", T0, 0, sub="dn-gates-x")  # a live job that only matches by time
+    t1 = (T0 + dt.timedelta(minutes=1)).timestamp()
+    assert len(grafana.candidates(m, t1, {})) == 2
+    msg, fix = grafana._attribution(m, t1, {}, 1)
+    assert "500_1" in msg and "501_0" not in msg and fix.startswith("sacct -j 500_1 ")
+    assert "501_0" in grafana._attribution(m, t1, {}, 2)[0]  # 2 failed, 1 gate: keep every candidate

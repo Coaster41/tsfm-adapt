@@ -257,8 +257,11 @@ def candidates(mon, t: float, subs: dict) -> list[dict]:
     return out
 
 
-def _attribution(mon, t: float, subs: dict) -> tuple[str, str]:
+def _attribution(mon, t: float, subs: dict, n: int = 0) -> tuple[str, str]:
     cs = candidates(mon, t, subs)
+    gates = [c for c in cs if c["why"].startswith("gate ")]
+    if gates and len(gates) == n:  # failed gate tasks explain the whole blip: drop live jobs that merely match by time
+        cs = gates
     if cs:
         lines = [f"  {c['key']} ({c['sub']}): {c['why']}" for c in cs[:12]]
         if len(cs) > 12:
@@ -336,7 +339,7 @@ def check(mon, prom: Prom, u: str | None = None, force: bool = False) -> list:
                                  f"Denali: {ev['n']} job(s) of {u} {ev['state']} at {_iso(t)} "
                                  + ("(spot.p preemption; --requeue restarts it)" if ev["state"] == "preempted" else "")))
                 continue
-            msg, fix = _attribution(mon, t, subs)
+            msg, fix = _attribution(mon, t, subs, ev["n"])
             out.append(Alert(f"grafana:{ev['state']}:{t}", "denali_job", sev,
                              f"Denali: {ev['n']} job(s) of {u} entered {ev['state'].upper()} at {_iso(t)}\n{msg}", fix))
         elif ev["type"] == "empty":
