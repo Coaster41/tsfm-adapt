@@ -211,14 +211,16 @@ def test_gate_variants_runs_each_variant_in_its_own_process(monkeypatch, capsys,
     def fake_run(cmd, **kw):
         v = cmd[cmd.index("--variant") + 1]
         if v == "base":
-            return types.SimpleNamespace(returncode=1, stdout="", stderr="CUBLAS_STATUS_INTERNAL_ERROR")
+            return types.SimpleNamespace(returncode=-6, stdout="", stderr="[timing-row] start head@512\n"
+                                         "terminate called after throwing CUBLAS_STATUS_INTERNAL_ERROR\n" + "frame\n" * 900)
         return types.SimpleNamespace(returncode=0, stdout=json.dumps({"variant": v, "pass": True}) + "\n", stderr="")
 
     monkeypatch.setattr(subprocess, "run", fake_run)
     r = dg.gate_variants("chronos3-25m", "cuda", tmp_path)
     assert [x["variant"] for x in r["rows"]] == list(dg.VARIANTS)
     assert "base" not in r["variants_ok"] and "fp32" in r["variants_ok"]
-    assert "CUBLAS_STATUS_INTERNAL_ERROR" in r["rows"][0]["error"]
+    assert "terminate called" in r["rows"][0]["stderr_head"] and r["rows"][0]["progress"] == ["[timing-row] start head@512"]
+    assert "terminate called" in (tmp_path / "variant-base.stderr").read_text()
     monkeypatch.setattr(dg, "variant_run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     assert dg.main(["variant", "--model", "m", "--variant", "fp32", "--device", "cpu"]) == 1
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["error"] == "RuntimeError: boom"

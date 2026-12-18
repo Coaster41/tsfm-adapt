@@ -363,6 +363,7 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
         for meth in METHODS:
             prec = P.cell_precision(model, meth)
             r = {"model": model, "method": meth, "C_nominal": C, "dataset": ds, "precision": prec}
+            print(f"[timing-row] start {meth}@{C}", file=sys.stderr, flush=True)
             try:
                 torch.manual_seed(0)
                 ad, Cu = _load(model, device, fd)
@@ -415,6 +416,7 @@ def gate_timing(model: str, device: str, eval_batch: int | None) -> dict:
             bf16 = P.cell_precision(model, "zs") == "bf16"
             nwin = 2048 if cuda else 2 * eb
             for H in (12, 60):
+                print(f"[timing-row] start inf@{C} H{H}", file=sys.stderr, flush=True)
                 x = torch.randn(nwin, Cu).cumsum(1)
                 with torch.no_grad(), torch.autocast(device, torch.bfloat16, enabled=bf16 and cuda):
                     ad.forward(x[:eb].to(device), H).float().cpu()  # warm-up
@@ -516,10 +518,20 @@ def gate_variants(model: str, device: str, work: Path) -> dict:
         p = subprocess.run([sys.executable, "-m", "tsfm_adapt.runner.denali_gates", "variant", "--model", model,
                             "--variant", v, "--device", device], capture_output=True, text=True, timeout=1800)
         last = (p.stdout.strip().splitlines() or [""])[-1]
+        log = Path(work) / f"variant-{v}.stderr"
+        try:
+            log.parent.mkdir(parents=True, exist_ok=True)
+            log.write_text(p.stderr or "")
+        except OSError:
+            log = None
         try:
             r = json.loads(last)
-        except ValueError:
-            r = {"variant": v, "pass": False, "error": (p.stderr or p.stdout)[-1500:]}
+        except ValueError:  # crashed (e.g. SIGABRT): keep the start of stderr too, where the reason is
+            err = p.stderr or p.stdout or ""
+            r = {"variant": v, "pass": False, "error": err[-1500:], "stderr_head": err[:6000],
+                 "progress": [ln for ln in err.splitlines() if ln.startswith("[timing-row]")][-12:]}
+            print(f"[variant {v}] crashed rc={p.returncode}; stderr head:\n{err[:6000]}", file=sys.stderr, flush=True)
+        r["stderr_file"] = str(log) if log else None
         r.update(rc=p.returncode, wall_s=round(time.time() - t0, 1))
         rows.append(r)
         print(json.dumps({"variant": v, "pass": r.get("pass"), "rc": p.returncode}), flush=True)
