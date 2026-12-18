@@ -37,6 +37,8 @@ from torch import nn
 
 from tsfm_adapt.models.base import ForecastAdapter
 
+MIN_STEPS = 2  # shortest sequence FlowState's S5 layer accepts
+
 
 class FlowStateAdapter(ForecastAdapter):
     name = "flowstate-r1.1"
@@ -91,8 +93,14 @@ class FlowStateAdapter(ForecastAdapter):
     def forward(self, context: torch.Tensor, horizon: int) -> torch.Tensor:
         max_context = int(self.module.config.context_length / self.scale_factor)
         x = context[:, -max_context:]
+        if x.shape[-1] < MIN_STEPS:
+            x = torch.cat([x.new_full((len(x), MIN_STEPS - x.shape[-1]), float("nan")), x], -1)
         observed = ~torch.isnan(x)
-        first = torch.where(observed.any(-1), observed.int().argmax(-1), x.shape[-1])
+        # The S5 discretization indexes kernel[:, -2]: a sequence of one step raises IndexError (Denali gate
+        # 214270_8, ilinet). Keep leading NaNs so every row has >= MIN_STEPS steps; the missing-value channel
+        # handles them. Rows with >= MIN_STEPS observed steps, and all-NaN rows, are unchanged.
+        first = torch.where(observed.any(-1), observed.int().argmax(-1).clamp_max(x.shape[-1] - MIN_STEPS),
+                            x.shape[-1])
         out = x.new_empty(len(x), horizon, len(self.quantile_levels))
         for start in torch.unique(first).tolist():
             rows = first == start

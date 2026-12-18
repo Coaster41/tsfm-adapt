@@ -103,3 +103,18 @@ def test_single_pass_models_train_on_zs_path(name):
     a.module.eval()
     y = torch.randn(3, 300)
     assert torch.equal(a.forward_train(CTX, y, 300), a.forward(CTX, 300))
+
+
+@torch.no_grad()
+def test_flowstate_rows_with_one_observed_step():
+    """Denali gate 214270_8: a validation row with one observed step crashed the S5 layer (kernel[:, -2])."""
+    a = load_adapter("flowstate-r1.1")
+    a.set_task(scale_factor=0.5)
+    x = torch.rand(4, 64) + 1
+    x[1, :63] = float("nan")          # one observed step
+    x[2] = float("nan")               # all-NaN row: zeros path, unchanged
+    q = a.forward(x, 8)
+    assert q.shape == (4, 8, 9) and torch.isfinite(q).all()
+    keep = torch.tensor([0, 2, 3])    # other rows unchanged vs. a forward without the short row
+    assert torch.equal(a.forward(x[keep], 8), q[keep])
+    assert a.forward(torch.rand(2, 1) + 1, 8).shape == (2, 8, 9)  # whole context of one step
