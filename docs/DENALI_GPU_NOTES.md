@@ -41,3 +41,23 @@ differs from the validated lock in `nvidia-cublas` only (tested), and `container
 publishes it without touching `envs/CURRENT`, so markov-2 is unaffected. Next fallback: torch 2.16.0.
 
 The Chronos-3 parity misses on ilinet C 512 are tolerance misses, not crashes: on the cuBLAS 13.11 image (gates 214528, 214590) all three sizes pass probe/determinism/timing, and the ilinet bf16 misses are integer-rounding flips. Accepted by Coen 12-18 as a Denali deviation; evidence in docs/FREEZE_TRAINING.md (Denali addendum).
+
+## Host memory: page faults stall in huge-page compaction (2026-12-18)
+
+The moirai2 zs_l1 runs of data gates 214270_14/16 took 20-33 min each (cost model: ~1 min) and the tasks hit the 2 h
+limit. Probes 214593-214705 (`gates l1probe`, denali-1/2):
+
+- GPU fine: weights/buffers on cuda, predict 0.05-0.09 ms/window.
+- Window assembly (`WindowSource.pool`, numpy) 1-6 ms/window for C 2048 datasets (markov-2 ~0.004), even with the
+  values in RAM; C 512 datasets fast. Not I/O (np.load from the ZFS node cache 0.65 s), not CPU throttling
+  (16 threads = 16 CPUs).
+- Page faults: a 32 MiB `np.full` took 5-11 s (~0.6 ms per fault; markov-2 3.5 ms in total). vmstat around it:
+  `compact_stall` = `compact_fail`, 0 successes, `thp_fault_fallback` > 0; node 0 has no free blocks >= 1 MiB
+  (buddyinfo). numpy madvises huge pages for large arrays and THP defrag is `madvise`, so each such fault tries
+  direct compaction on fragmented memory and fails. A C 2048 chunk (4096 x 2048 float32) is exactly 32 MiB, glibc's
+  largest mmap threshold, so every chunk is fresh memory.
+- boom window assembly per child process: default 1.18 ms/window; `NUMPY_MADVISE_HUGEPAGE=0` 0.035; glibc heap
+  reuse 0.0025 (0.89 in an earlier run: depends on node state); both 0.026.
+
+Fix (denali.env, guarded in grid_job.sh like the cuBLAS workspace; markov-2 unchanged): `NUMPY_MADVISE_HUGEPAGE=0`,
+`MALLOC_MMAP_THRESHOLD_=MALLOC_TRIM_THRESHOLD_=1073741824`. Memory behaviour only, identical results.

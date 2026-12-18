@@ -383,3 +383,23 @@ def test_parity_rounding_diagnostic(monkeypatch):
 def test_chronos3_integer_rounding_flag_default_on():
     from tsfm_adapt.models.chronos import Chronos3Adapter, Chronos2Adapter
     assert Chronos3Adapter.integer_rounding is True and not hasattr(Chronos2Adapter, "integer_rounding")
+
+
+def test_host_memory_settings_are_denali_only():
+    """214705: numpy huge-page advice + glibc fresh mmaps made Denali page faults stall in failing compaction;
+    Denali sets NUMPY_MADVISE_HUGEPAGE=0 and glibc heap reuse, markov2 none of them (and never inherits them)."""
+    import subprocess
+    from tsfm_adapt import settings
+    want = {"NUMPY_MADVISE_HUGEPAGE": "0", "MALLOC_MMAP_THRESHOLD_": "1073741824", "MALLOC_TRIM_THRESHOLD_": "1073741824"}
+    den, m2 = settings.load_settings("denali").values, settings.load_settings("markov2").values
+    assert all(den[k] == v for k, v in want.items()) and not any(k in m2 for k in want)
+    root = Path(dg.__file__).resolve().parents[3] / "scripts" / "slurm"
+    for f in ("grid_job.sh", "denali_gates.sh"):
+        allow = re.search(r"env \| grep -E '([^']+)'", (root / f).read_text()).group(1)
+        assert all(re.match(allow, f"{k}={v}") for k, v in want.items()), f
+    job = (root / "grid_job.sh").read_text()
+    guard = next(ln for ln in job.splitlines() if "unset CUBLAS_WORKSPACE_CONFIG" in ln)
+    for cl, keep in (("markov2", False), ("denali", True)):
+        out = subprocess.run(["bash", "-c", guard + '; for k in ' + " ".join(want) + '; do printf "%s=%s;" $k "${!k:-}"; done'],
+                             capture_output=True, text=True, env={"PATH": "/usr/bin:/bin", "TSFM_CLUSTER": cl, **want}).stdout
+        assert (out == "".join(f"{k}={v};" for k, v in want.items())) == keep and (keep or out == "".join(f"{k}=;" for k in want)), cl

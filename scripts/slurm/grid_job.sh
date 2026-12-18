@@ -48,11 +48,12 @@ COMPILE=$(bash "$NC" mkdir compile "${TSFM_IMAGE_SHA256:0:16}-$(printf '%s' "$TS
 ENVF=$LOCAL_SCRATCH/jobs/$(tsfm_job_key)/apptainer.env
 envline() { local v=$2; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\$/\\\$}; v=${v//\`/\\\`}; printf '%s="%s"\n' "$1" "$v"; }
 mkdir -p "$(dirname "$ENVF")"
-# The cuBLAS workspace passes only on Denali (denali.env, docs/DENALI_GPU_NOTES.md); elsewhere run.py's ':4096:8'
-# applies, whatever the submitting shell had set.
-[[ ${TSFM_CLUSTER:-} == denali ]] || unset CUBLAS_WORKSPACE_CONFIG
+# The cuBLAS workspace and the host-memory settings (numpy huge-page advice off, glibc heap reuse) pass only on
+# Denali (denali.env, docs/DENALI_GPU_NOTES.md); elsewhere run.py's ':4096:8' and the defaults apply, whatever the
+# submitting shell had set.
+[[ ${TSFM_CLUSTER:-} == denali ]] || unset CUBLAS_WORKSPACE_CONFIG NUMPY_MADVISE_HUGEPAGE MALLOC_MMAP_THRESHOLD_ MALLOC_TRIM_THRESHOLD_
 {
-  env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|CUBLAS_WORKSPACE_CONFIG|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|PACK|SMOKE_[A-Z]+))=' |
+  env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|CUBLAS_WORKSPACE_CONFIG|NUMPY_MADVISE_HUGEPAGE|MALLOC_(MMAP|TRIM)_THRESHOLD_|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|PACK|SMOKE_[A-Z]+))=' |
     while IFS='=' read -r k v; do envline "$k" "$v"; done
   set -- NAS_ROOT "$NAS_ROOT" CACHE_ROOT "$CACHE_ROOT" LOCAL_SCRATCH "$LOCAL_SCRATCH" \
     PYTHONPATH "$CODE/src" TSFM_REPO "$CODE" TSFM_CODE_HASH "$TSFM_RELEASE" HF_HUB_OFFLINE 1 \
