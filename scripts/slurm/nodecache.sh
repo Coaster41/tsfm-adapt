@@ -27,6 +27,9 @@ MAX_BYTES=${TSFM_CACHE_MAX_BYTES:-$(( ${TSFM_CACHE_MAX_GB:-2000} * 1024**3 ))}
 RESERVE_BYTES=${TSFM_CACHE_RESERVE_BYTES:-$(( ${TSFM_CACHE_RESERVE_GB:-50} * 1024**3 ))}
 log() { echo "[nodecache $(date -u +%T)] $*" >&2; }
 die() { log "ERROR: $*"; exit 1; }
+# Any other failure under set -e is logged too (214725_2 died silently; functions/subshells inherit via -E).
+set -E
+trap 'rc=$?; log "ERROR: exit $rc at line $LINENO: $BASH_COMMAND"' ERR
 
 entry() { echo "$CACHE_ROOT/$1/$2"; }
 lockf() { mkdir -p "$CACHE_ROOT/locks"; echo "$CACHE_ROOT/locks/$1@$2.lock"; }
@@ -61,7 +64,10 @@ ensure_space() {  # need_bytes current_entry
   local need=$1 keep=$2 avail used cand
   while :; do
     avail=$(df -B1 --output=avail "$CACHE_ROOT" | tail -1)
-    used=$(du -sb --exclude=locks "$CACHE_ROOT" 2>/dev/null | cut -f1)
+    # A concurrent fill on the node renames/removes its .tmp dir while du walks the cache: du still prints the total
+    # but exits 1, which under pipefail + set -e killed this script silently (214725_2, denali-1, 12-18).
+    used=$(du -sb --exclude=locks "$CACHE_ROOT" 2>/dev/null | cut -f1) || true
+    used=${used:-0}
     if (( avail >= need + RESERVE_BYTES )) && (( used + need <= MAX_BYTES )); then return 0; fi
     cand=""
     while read -r _ r; do

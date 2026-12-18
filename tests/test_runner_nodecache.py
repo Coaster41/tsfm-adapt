@@ -121,3 +121,29 @@ def test_eviction_skips_entries_in_use(tmp_path):
 def test_bad_key_rejected(tmp_path, src):
     _, f = src
     assert nc(tmp_path / "c", "file", "env", "../x", f, check=False).returncode != 0
+
+
+def test_concurrent_cache_scan_race_does_not_kill_fill(tmp_path, src):
+    """214725_2: du over the cache exits 1 when a concurrent fill's .tmp dir vanishes mid-walk; under pipefail the
+    fill died silently. The scan's total is still used, and the fill succeeds without an ERROR line."""
+    s, _ = src
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    (shim / "du").write_text('#!/bin/bash\n/usr/bin/du "$@"; rc=$?\n'
+                             '[[ " $* " == *" --exclude=locks "* ]] && { echo "du: cannot access x: gone" >&2; exit 1; }\n'
+                             'exit $rc\n')
+    (shim / "du").chmod(0o755)
+    p = nc(tmp_path / "cache", "dir", "models", "abc", s, env={"PATH": f"{shim}:{os.environ['PATH']}"})
+    assert Path(p.stdout.strip(), "refs", "main").read_text() == "abc"
+    assert "ERROR" not in p.stderr
+
+
+def test_unexpected_failure_is_logged(tmp_path, src):
+    """Failures that are not die() calls name the line and command instead of exiting silently."""
+    s, _ = src
+    shim = tmp_path / "bin"
+    shim.mkdir()
+    (shim / "sort").write_text("#!/bin/bash\nexit 3\n")
+    (shim / "sort").chmod(0o755)
+    p = nc(tmp_path / "cache", "dir", "models", "abc", s, env={"PATH": f"{shim}:{os.environ['PATH']}"}, check=False)
+    assert p.returncode != 0 and "ERROR: exit" in p.stderr and "line" in p.stderr
