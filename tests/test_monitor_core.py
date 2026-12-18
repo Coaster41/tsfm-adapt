@@ -265,3 +265,15 @@ def test_superseded_submissions_skip_unfinished_notstarted_and_resubmit(tmp_path
     (nas / "jobs" / "SUPERSEDED.json").write_text("{not json")  # unreadable file: nothing is skipped
     m2 = _mon(nas, T0 + dt.timedelta(minutes=10))
     assert any(a.key.startswith("resubmit:") for a in m2.poll())
+
+
+def test_throughput_remaining_skips_superseded(tmp_path):
+    """The projected finish counts only work that will run: superseded submissions (e.g. the toto2-313m k=2 chains)
+    are left out of remaining GPU-h."""
+    nas = tmp_path
+    _sub(nas, name="denali-a", n=3)          # 3 x 1800 s = 1.5 GPU-h unfinished
+    _sub(nas, name="old-k2", n=4)            # 4 x 1800 s = 2.0 GPU-h, superseded
+    (nas / "jobs" / "SUPERSEDED.json").write_text(json.dumps({"old-k2": "k=2 chain, superseded"}))
+    m = _mon(nas, T0)
+    m.poll()
+    assert m.state["throughput"]["remaining_gpu_h"] == 1.5

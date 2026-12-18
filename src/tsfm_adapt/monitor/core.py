@@ -294,7 +294,10 @@ class Monitor:
     def check_throughput(self, subs, evs) -> list[Alert]:
         from tsfm_adapt.runner import submit as sm
         remaining, done_recent = 0.0, 0.0
+        superseded = self.superseded()  # replaced on purpose: their unfinished tasks will never run
         for name, (sub, tasks) in subs.items():
+            if name in superseded:
+                continue
             states = sm.task_states(self.nas, sub, tasks)
             exp = {t["task"]: t["expected_s"] for t in tasks}
             for t, s in states.items():
