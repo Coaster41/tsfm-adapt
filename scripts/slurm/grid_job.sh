@@ -49,7 +49,7 @@ ENVF=$LOCAL_SCRATCH/jobs/$(tsfm_job_key)/apptainer.env
 envline() { local v=$2; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//\$/\\\$}; v=${v//\`/\\\`}; printf '%s="%s"\n' "$1" "$v"; }
 mkdir -p "$(dirname "$ENVF")"
 {
-  env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|PACK|SMOKE_[A-Z]+))=' |
+  env | grep -E '^(SLURM_[A-Z_]+|CUDA_VISIBLE_DEVICES|CUBLAS_WORKSPACE_CONFIG|TSFM_(CLUSTER|SUBMISSION|RELEASE|RELEASE_DIR|IMAGE|IMAGE_SHA256|T0|N_GPUS|TIME_LIMIT_S|GPU_NAME|EXECUTOR_MODULE|CACHE_MAX_GB|PACK|SMOKE_[A-Z]+))=' |
     while IFS='=' read -r k v; do envline "$k" "$v"; done
   set -- NAS_ROOT "$NAS_ROOT" CACHE_ROOT "$CACHE_ROOT" LOCAL_SCRATCH "$LOCAL_SCRATCH" \
     PYTHONPATH "$CODE/src" TSFM_REPO "$CODE" TSFM_CODE_HASH "$TSFM_RELEASE" HF_HUB_OFFLINE 1 \

@@ -221,3 +221,16 @@ def test_gate_variants_runs_each_variant_in_its_own_process(monkeypatch, capsys,
     monkeypatch.setattr(dg, "variant_run", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
     assert dg.main(["variant", "--model", "m", "--variant", "fp32", "--device", "cpu"]) == 1
     assert json.loads(capsys.readouterr().out.strip().splitlines()[-1])["error"] == "RuntimeError: boom"
+
+
+def test_cublas_workspace_is_denali_only():
+    """214366: 32 MiB cuBLAS workspaces fix tirex2 on the RTX PRO 6000; markov2 keeps run.py's ':4096:8'."""
+    from tsfm_adapt import settings
+    assert settings.load_settings("denali").values["CUBLAS_WORKSPACE_CONFIG"] == ":32768:2"
+    assert "CUBLAS_WORKSPACE_CONFIG" not in settings.load_settings("markov2").values
+    root = Path(dg.__file__).resolve().parents[3] / "scripts" / "slurm"
+    for f in ("grid_job.sh", "denali_gates.sh"):
+        allow = re.search(r"env \| grep -E '([^']+)'", (root / f).read_text()).group(1)
+        assert re.match(allow, "CUBLAS_WORKSPACE_CONFIG=:32768:2"), f
+    src = (root.parents[1] / "src" / "tsfm_adapt" / "finetune" / "run.py").read_text()
+    assert 'os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")' in src
