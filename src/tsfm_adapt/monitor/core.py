@@ -34,7 +34,7 @@ from pathlib import Path
 
 from tsfm_adapt.contracts import status as st
 
-BUDGET_USD = 2000.0
+BUDGET_USD = 850.0  # Denali credits: $1,000 loaded until ~12-28 (Coen 12-18); alarm well before they run out
 SPEND_THRESHOLDS = (0.5, 0.75, 0.9, 1.0)
 DEADLINE = dt.datetime(2027, 1, 8, tzinfo=dt.timezone.utc)
 NAS_MIN_FREE = 200e9

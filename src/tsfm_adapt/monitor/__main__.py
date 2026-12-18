@@ -11,7 +11,7 @@ Run ``poll`` every 10-15 min from the lead session (e.g. ``/loop 15m``) and send
 push notification (it carries the copy-paste fix). Run ``report`` once a day and push its first lines.
 Options: --usd-per-gpu-h (default $TSFM_DENALI_USD_PER_GPU_H, else TSFM_USD_PER_GPU_H in configs/cluster/denali.env,
 $0.62 on spot.p),
---budget-usd (2000), --storage-remaining-tb (A7 estimate of outputs still to be written).
+--budget-usd (850), --storage-remaining-tb (A7 estimate of outputs still to be written).
 """
 
 from __future__ import annotations

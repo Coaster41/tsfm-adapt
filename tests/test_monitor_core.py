@@ -116,7 +116,7 @@ def test_fake_spend_threshold_and_dedup(tmp_path):
     first = m.new_alerts(al)
     assert {a.key for a in first} >= {"spend:0.5", "spend:0.75"}
     m.save()
-    m2 = _mon(nas, T0 + dt.timedelta(minutes=15), usd=10.0, state_path=state)
+    m2 = _mon(nas, T0 + dt.timedelta(minutes=15), usd=10.0, budget_usd=2000.0, state_path=state)
     assert not [a for a in m2.new_alerts(m2.poll()) if a.kind == "spend"]  # pushed once
 
 
@@ -223,3 +223,9 @@ def test_gates_results_alert_by_part_name_and_no_runner_resubmit(tmp_path):
     msg, fix = grafana._attribution(m, t1, {}, 1)
     assert "500_1" in msg and "501_0" not in msg and fix.startswith("sacct -j 500_1 ")
     assert "501_0" in grafana._attribution(m, t1, {}, 2)[0]  # 2 failed, 1 gate: keep every candidate
+
+
+def test_default_budget_alarm_below_denali_credits():
+    """Coen 12-18: $1,000 Denali credits until ~12-28; the monitor's default alarm must fire before they run out."""
+    from tsfm_adapt.monitor.core import BUDGET_USD
+    assert BUDGET_USD == 850.0 and BUDGET_USD < 1000.0

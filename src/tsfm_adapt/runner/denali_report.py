@@ -401,7 +401,7 @@ def report(a) -> int:
           f"p90: Monte Carlo ({mc['draws']} draws): steps per run lognormal (σ {P90_STEPS_SIGMA}) around the inventory's expected steps, "
           f"capped at the step cap; speed lognormal per model (σ {P90_SPEED_SIGMA}) × common (σ {P90_COMMON_SIGMA}). Days = list schedule of the bundle tasks in array "
           "order on N GPUs (expected task durations; p90 scaled). Not included: fp32 follow-ups (a triple's rerun ≈ 2× its bf16 "
-          "cost), spot preemption losses (unfinished runs restart from step 0), queue wait. Budget alarm (monitor): $2,000."]
+          "cost), spot preemption losses (unfinished runs restart from step 0), queue wait. Budget alarm (monitor): $850 (of $1,000 Denali credits loaded until ~12-28)."]
 
     # worst case
     L += ["", "## 6. Cell-level worst case vs --time", "",
